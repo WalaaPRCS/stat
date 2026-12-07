@@ -230,7 +230,7 @@ export function hospitalActivityService(sql,out){
       if(submitted.some(key=>!allowed.has(key)))return out({error:'توجد حقول لا تتبع إعدادات هذا المستشفى ونوع الخدمة'},400);
       const values={};
       for(const field of fields){
-        const value=body.values[field.key];
+        let value=body.values[field.key];
         if(field.inputMode==='age_gender'||field.inputMode==='gender'){
           if(value==null||value===''){values[field.key]={breakdown:null,total:0};continue}
           if(Number.isSafeInteger(value)&&value>=0){values[field.key]={breakdown:null,total:value};continue}
