@@ -235,7 +235,7 @@ export function hospitalActivityService(sql,out){
           if(value==null||value===''){values[field.key]={breakdown:null,total:null};continue}
           if(Number.isSafeInteger(value)&&value>=0){values[field.key]={breakdown:null,total:value};continue}
           if(!value||typeof value!=='object'||Array.isArray(value))return out({error:'أدخل تفاصيل الجنس والعمر المطلوبة لكل فرع'},400);
-          const keys=field.inputMode==='gender'?['male','female']:['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];if(Object.keys(value).some(key=>!keys.includes(key)))return out({error:'تفاصيل الجنس والعمر غير صالحة'},400);
+          const keys=field.inputMode==='gender'?['male','female']:['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];const compatible=['male','female','male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];if(Object.keys(value).some(key=>!compatible.includes(key)))return out({error:'تفاصيل الجنس والعمر غير صالحة'},400);
           const detail={};for(const key of keys){const part=value[key];if(part==null||part===''){detail[key]=null;continue}if(!Number.isSafeInteger(part)||part<0)return out({error:'القيم يجب أن تكون أعدادًا صحيحة غير سالبة'},400);detail[key]=part}
           const supplied=Object.values(detail).some(part=>part!==null);values[field.key]={breakdown:supplied?detail:null,total:supplied?Object.values(detail).reduce((sum,part)=>sum+(part??0),0):null};continue
         }
