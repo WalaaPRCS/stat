@@ -238,7 +238,13 @@ export function hospitalActivityService(sql,out){
           const ageKeys=['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];
           const keys=field.inputMode==='gender'?['male','female']:ageKeys;
           const compatible=['male','female',...ageKeys];
-          if(Object.keys(value).some(key=>!compatible.includes(key)))return out({error:'تفاصيل الجنس والعمر غير صالحة'},400);
+          // The browser can submit extra empty keys when sections are collapsed.
+          // Ignore unknown/empty keys and validate only values that map to this field.
+          const cleanValue={};
+          for(const key of compatible){
+            if(Object.prototype.hasOwnProperty.call(value,key)) cleanValue[key]=value[key];
+          }
+          value=cleanValue;
           const hasAge=Object.keys(value).some(key=>ageKeys.includes(key));
           const hasGender=Object.keys(value).some(key=>key==='male'||key==='female');
           if(field.inputMode==='gender'&&hasAge){
