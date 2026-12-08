@@ -9,7 +9,7 @@ const allowed=x=>{if(!current||current.role==='admin')return true;if(current.sco
 const visibleSections=workSections.filter(allowed);
 const reportRoutes=['quds-daily','cardiac-cath','mawasi','amal','north'];
 const facilityReports={quds:['quds-daily','cardiac-cath'],amal:['amal'],mawasi:['mawasi'],north:['north']};
-const reports=[['سجل إحصائيات المستشفيات','hospital-records','hospital-records','reports'],['تحليل المجاميع','hospital-totals','hospital-totals','reports'],...(current?.role==='admin'?visibleSections.filter(([,input,view])=>reportRoutes.includes(view)):[])];
+const reports=current?.role==='admin'?[['سجل إحصائيات المستشفيات','hospital-records','hospital-records','reports'],['تحليل المجاميع','hospital-totals','hospital-totals','reports'],...visibleSections.filter(([,input,view])=>reportRoutes.includes(view))]:[];
 const activeReport=reports.some(([,input,view])=>view===hash);
 if(activeReport)specialReportsOpen=true;
 const regular=visibleSections.filter(([,input,view])=>!reportRoutes.includes(view));
