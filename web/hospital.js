@@ -3,9 +3,9 @@ const DBState={config:null,records:[],issues:[],snapshots:[],hospital:'الكل'
 const oldRender=render;nav.splice(6,0,['hospital-records','سجل إحصائيات المستشفيات','reports']);nav.splice(7,0,['hospital-totals','تحليل المجاميع','reports']);nav.splice(8,0,['import-review','مراجعة الاستيراد','entry']);
 const num=n=>n==null?'—':Number(n).toLocaleString('en-US');
 async function api(path,body){
- const attempts=body?1:3;
+ const attempts=body?1:2;
  for(let attempt=0;attempt<attempts;attempt++){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   let retry=false;
   try{
    const res=await fetch('/api/'+path,{signal:controller.signal,cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json','X-PRCS-Action':'1'},body:JSON.stringify(body)}:{})});
@@ -16,7 +16,7 @@ async function api(path,body){
    return data;
   }catch(e){
    const connection=e.name==='TypeError'||e.name==='AbortError';
-   if(!body&&(retry||connection)&&attempt+1<attempts){clearTimeout(timer);await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));continue}
+   if(!body&&(retry||connection)&&attempt+1<attempts){clearTimeout(timer);await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));continue}
    if(connection)throw new Error(body?'تعذر تأكيد تنفيذ الطلب. تحقق من السجل قبل إعادة الإرسال.':'تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.');
    throw e;
   }finally{clearTimeout(timer)}
