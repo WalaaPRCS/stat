@@ -42,6 +42,7 @@ export function rehabService(sql,out,hasPermission){
   if(req.method==='DELETE'||b?.delete===true){
    if(!hasPermission(u,'delete'))return out({error:'لا تملك صلاحية حذف السجلات'},403);
    const key=b.id||id;if(!key)return out({error:'السجل غير محدد'},400);
+   const existing=sql.prepare('SELECT updated_by FROM rehab_records WHERE id=?').get(key);if(!existing)return out({error:'السجل غير موجود'},404);if(u?.role!=='admin'&&existing.updated_by!==u?.id)return out({error:'يمكنك حذف السجلات التي أضفتها فقط'},403);
    sql.prepare('DELETE FROM rehab_records WHERE id=?').run(key);return out({deleted:true});
   }
   if(!['POST','PUT'].includes(req.method))return out({error:'طلب غير مدعوم'},405);
@@ -50,6 +51,7 @@ export function rehabService(sql,out,hasPermission){
   const clean={};for(const k of countKeys){const n=Number(counts[k]??0);if(!Number.isSafeInteger(n)||n<0||n>100000000)return out({error:'أعداد المستفيدين يجب أن تكون أعدادًا صحيحة غير سالبة'},400);clean[k]=n}
   const action=key?'edit':'create';if(!hasPermission(u,action))return out({error:'لا تملك صلاحية '+(key?'تعديل':'إضافة')+' السجلات'},403);
   if(key&&!sql.prepare('SELECT id FROM rehab_records WHERE id=?').get(key))return out({error:'السجل غير موجود'},404);
+  if(key&&u?.role!=='admin'&&sql.prepare('SELECT updated_by FROM rehab_records WHERE id=?').get(key)?.updated_by!==u?.id)return out({error:'يمكنك تعديل السجلات التي أضفتها فقط'},403);
   const duplicate=sql.prepare('SELECT id FROM rehab_records WHERE date=? AND region=? AND category=? AND service=?').get(date,regionValue,categoryValue,service);
   if(duplicate&&duplicate.id!==key)return out({error:'يوجد سجل لهذه الخدمة في التاريخ والمحافظة. افتح السجل الحالي للتعديل.'},409);
   const recordId=key||randomUUID(),stamp=new Date().toISOString();
