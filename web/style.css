@@ -834,3 +834,26 @@ body.auth-screen #main>.form-panel .form-actions{background:transparent;border:0
 body.auth-screen #main>.form-panel .form-actions .btn{min-width:150px}
 body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;margin-top:18px}
 @media(max-width:600px){body.auth-screen #main{padding:24px 16px}body.auth-screen #main>.form-panel .form-section{padding:20px}}
+
+/* Youth and volunteers daily statistics */
+.youth-form,.youth-filters{margin-bottom:20px;border-color:#e3e8ed;border-radius:14px;box-shadow:0 6px 20px #17233209;overflow:hidden}
+.youth-form .panel-head,.youth-filters .panel-head{min-height:66px;padding:17px 21px;background:linear-gradient(90deg,#fff 0%,#fff 76%,#fff7f8 100%);border-bottom:1px solid #e8edf1}
+.youth-form .panel-head{border-inline-start:4px solid var(--red)}
+.youth-form .panel-head h2,.youth-filters .panel-head h2{margin:0;color:#263441;font-size:17px;font-weight:750}
+.youth-form .panel-head .btn,.youth-filters .panel-head .btn{min-height:38px;border-radius:9px;background:#fff}
+.youth-form #y-form>.form-grid,.youth-filters>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 18px;padding:21px}
+.youth-form .form-grid label,.youth-filters .form-grid label{display:grid;align-content:start;gap:7px;min-width:0;margin:0;color:#526171;font-size:13px;font-weight:650}
+.youth-form .form-grid label.full{grid-column:1/-1}
+.youth-form .control,.youth-filters .control{width:100%;min-width:0;min-height:44px;padding:9px 12px;border:1px solid #dce3e9;border-radius:9px;background:#fbfcfd;color:#263647;box-shadow:0 1px 2px #17233205;transition:border-color .16s,box-shadow .16s,background .16s}
+.youth-form textarea.control{min-height:96px;line-height:1.65;resize:vertical}
+.youth-form .control:hover,.youth-filters .control:hover{border-color:#c9d2da;background:#fff}
+.youth-form .control:focus,.youth-filters .control:focus{outline:0;border-color:#cf5a69;background:#fff;box-shadow:0 0 0 3px #c8203214}
+.youth-form .form-actions{justify-content:flex-start;padding:17px 21px;border-top:1px solid #e8edf1;background:#fafbfc}
+.youth-form .form-actions .btn.primary{min-width:125px;min-height:43px;border-radius:9px;font-weight:700}
+.youth-form #y-status{color:#a82032;font-size:13px}
+.youth-filters{background:#fff}
+.youth-filters>.form-grid{grid-template-columns:repeat(4,minmax(150px,1fr));padding-top:18px}
+.youth-filters+.metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.youth-filters+.metrics .metric{min-height:104px;border-radius:13px;box-shadow:0 4px 15px #17233208}
+@media(max-width:1000px){.youth-filters>.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.youth-form .panel-head,.youth-filters .panel-head{align-items:flex-start;flex-direction:column;padding:15px}.youth-form #y-form>.form-grid,.youth-filters>.form-grid{grid-template-columns:1fr;gap:14px;padding:16px}.youth-form .form-grid label.full{grid-column:auto}.youth-form .form-actions{padding:15px 16px}.youth-filters+.metrics{grid-template-columns:1fr}}
