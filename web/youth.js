@@ -1,7 +1,7 @@
 (function () {
   const R = ['شمال غزة', 'غزة', 'الوسطى', 'خانيونس', 'رفح'];
   const D = ['دائرة الإسعاف والطوارئ', 'دائرة إدارة مخاطر الكوارث', 'دائرة الصحة النفسية', 'دائرة العمل المجتمعي', 'دائرة التأهيل', 'دائرة العلاقات العامة والإعلام', 'المستشفيات', 'النقاط الطبية', 'فرع جباليا', 'فرع غزة', 'فرع دير البلح', 'فرع خانيونس', 'فرع رفح', 'الكوارث + المتطوعين (مجموعة الوسطى)', 'الكوارث + المتطوعين (مجموعة خانيونس)', 'الكوارث + المتطوعين (شمال غزة)'];
-  const S = { rows: [], edit: null, from: '', to: '', region: '', search: '', page: 1, size: 25 };
+  const S = { rows: [], edit: null, from: '', to: '', region: '', search: '', page: 1, size: 10 };
   const can = k => Account.user?.role === 'admin' || Account.user?.permissions?.includes(k);
   const N = x => Number(x || 0).toLocaleString('en-US');
   const E = x => esc(String(x ?? ''));
@@ -25,8 +25,7 @@
   function grouped(rows) { const map = new Map(); rows.forEach(r => { if (!map.has(r.date)) map.set(r.date, []); map.get(r.date).push(r); }); return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])); }
   function sums(rows, region, kind) { const match = rows.filter(r => r[kind + '_region'] === region); return [match.reduce((n, r) => n + r[kind + '_male'], 0), match.reduce((n, r) => n + r[kind + '_female'], 0)]; }
 
-  function archiveTable(rows) {
-    const days = grouped(rows);
+  function archiveTable(days) {
     if (!days.length) return '<div class="empty">لا توجد سجلات مطابقة</div>';
     const regionHeads = R.map(region => `<th colspan="2">${region}</th>`).join('') + '<th colspan="2" class="youth-total-head">المجموع</th>';
     const sexHeads = [...R, 'total'].map(() => '<th>ذكور</th><th>إناث</th>').join('');
@@ -37,6 +36,12 @@
       const cells = [...followCells, N(followMale), N(followFemale), ...activityCells, N(activityMale), N(activityFemale)];
       return `<tr><td class="youth-date-cell"><button class="y-date-link" data-y-date="${E(date)}">${E(date)}</button><small>${N(dayRows.length)} سجل</small></td>${cells.map((value, index) => `<td class="${index === 10 || index === 11 || index === 22 || index === 23 ? 'youth-total-cell' : ''}">${value}</td>`).join('')}</tr>`;
     }).join('')}</tbody></table></div>`;
+  }
+
+  function pager(total) {
+    const pages = Math.max(1, Math.ceil(total / S.size)), from = total ? (S.page - 1) * S.size + 1 : 0, to = Math.min(S.page * S.size, total);
+    const pageButtons = Array.from({ length: pages }, (_, i) => i + 1).map(page => `<button class="${page === S.page ? 'active' : ''}" data-y-page="${page}" ${page === S.page ? 'aria-current="page"' : ''}>${page}</button>`).join('');
+    return `<div class="youth-pager"><div class="youth-page-count">عرض <b>${N(from)}–${N(to)}</b> من <b>${N(total)}</b> سجل</div><label>عدد السجلات<select class="control" id="y-page-size">${[10, 25, 50].map(size => `<option value="${size}" ${S.size === size ? 'selected' : ''}>${size}</option>`).join('')}</select></label><div class="youth-page-controls"><button class="btn" id="y-prev" ${S.page === 1 ? 'disabled' : ''}>السابق</button><div class="youth-page-numbers">${pageButtons}</div><button class="btn" id="y-next" ${S.page === pages ? 'disabled' : ''}>التالي</button></div><span>صفحة ${N(S.page)} من ${N(pages)}</span></div>`;
   }
 
   function openDetails(date) {
@@ -52,15 +57,21 @@
 
   function renderYouth() {
     if (!['#youth', '#youth-entry', '#sector-view/youth', '#sector-entry/youth'].includes(location.hash)) return;
-    const rows = filtered(), days = grouped(rows), tot = rows.reduce((n, r) => n + r.activity_total, 0), vol = rows.reduce((n, r) => n + r.volunteer_total, 0);
+    const rows = filtered(), days = grouped(rows), pages = Math.max(1, Math.ceil(days.length / S.size)), tot = rows.reduce((n, r) => n + r.activity_total, 0), vol = rows.reduce((n, r) => n + r.volunteer_total, 0);
+    if (S.page > pages) S.page = pages;
+    const visibleDays = days.slice((S.page - 1) * S.size, S.page * S.size);
     document.querySelector('#breadcrumb').textContent = 'الرئيسية / الشباب والمتطوعون';
     main.innerHTML = `<div class="page-head"><div><h1>إحصائيات الشباب والمتطوعين</h1><p class="subtitle">القدرة التشغيلية اليومية والمهام والأنشطة</p></div><div class="youth-head-actions">${can('create') ? '<button class="btn" id="y-import">استيراد الأرشيف كاملًا</button>' : ''}<button class="btn primary" id="y-add">＋ إضافة إحصائية</button></div></div>${S.edit ? form() : ''}
       <section class="panel youth-filters"><div class="panel-head"><h2>تصفية السجلات</h2><button class="btn" id="y-reset">مسح الفلاتر</button></div><div class="form-grid"><label>من تاريخ<input class="control" id="y-from" type="date" value="${S.from}"></label><label>إلى تاريخ<input class="control" id="y-to" type="date" value="${S.to}"></label><label>محافظة تنفيذ النشاط<select class="control" id="y-region"><option value="">كل المحافظات</option>${opts(S.region)}</select></label><label>بحث<input class="control" id="y-search" value="${E(S.search)}" placeholder="القسم أو شرح النشاط"></label></div></section>
       <div class="metrics"><div class="metric"><div class="metric-label">المتطوعون الفاعلون</div><b>${N(vol)}</b></div><div class="metric"><div class="metric-label">المشاركون في الأنشطة</div><b>${N(tot)}</b></div><div class="metric"><div class="metric-label">عدد أيام الأرشيف</div><b>${N(days.length)}</b></div></div>
-      <section class="panel youth-archive-panel"><div class="panel-head"><div><h2>الأرشيف اليومي</h2><small>اضغط على التاريخ لعرض تفاصيل الأقسام والمهام</small></div><span>${N(days.length)} يوم · ${N(rows.length)} سجل</span></div>${archiveTable(rows)}</section>`;
+      <section class="panel youth-archive-panel"><div class="panel-head"><div><h2>الأرشيف اليومي</h2><small>اضغط على التاريخ لعرض تفاصيل الأقسام والمهام</small></div><span>${N(days.length)} سجل يومي · ${N(rows.length)} سجل تفصيلي</span></div>${archiveTable(visibleDays)}${pager(days.length)}</section>`;
 
     document.querySelector('#y-add').onclick = () => { S.edit = {}; location.hash = '#sector-entry/youth'; renderYouth(); };
     document.querySelectorAll('[data-y-date]').forEach(b => b.onclick = () => openDetails(b.dataset.yDate));
+    document.querySelector('#y-page-size').onchange = e => { S.size = Number(e.target.value); S.page = 1; renderYouth(); };
+    document.querySelector('#y-prev').onclick = () => { if (S.page > 1) { S.page--; renderYouth(); } };
+    document.querySelector('#y-next').onclick = () => { if (S.page < pages) { S.page++; renderYouth(); } };
+    document.querySelectorAll('[data-y-page]').forEach(b => b.onclick = () => { S.page = Number(b.dataset.yPage); renderYouth(); });
     document.querySelector('#y-import')?.addEventListener('click', async e => {
       if (!confirm('استيراد جميع سجلات أرشيف الشباب والمتطوعين لأغسطس وسبتمبر 2024؟')) return;
       const button = e.currentTarget; button.disabled = true; button.textContent = 'جاري استيراد الأرشيف…';
