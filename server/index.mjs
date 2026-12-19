@@ -121,7 +121,7 @@ if(p==='/api/disaster-dashboard'){
  return out({families:numericSum(reliefArchive,'families'),reliefPeople:numericSum(reliefArchive,'people'),waterLiters:numericSum(distributedWater,'liters'),waterPeople:numericSum(distributedWater,'people'),activeFacilities,facilityRecords:facilityRows.length,facilityAsOf:activeFacilityGroups.size?Array.from(activeFacilityGroups.values()).map(group=>group.end).sort().at(-1)||null:null,activeCamps,campPeople,awarenessParticipants,kitchenPeople:numericSum(kitchenArchive,'people'),sanitationBeneficiaries,sanitationActivities:sanitationActivities.length,periodStart:dates[0]||null,periodEnd:dates.at(-1)||null,recordsCount:archiveRows.length,servicesWithRecords:[reliefArchive.length,waterArchive.length,kitchenArchive.length,awarenessArchive.length,facilityRows.length,sanitationRows.length,campRows.length].filter(count=>count>0).length});
 }if(p==='/api/community-records'||p==='/api/community-import')return handleCommunity(req,u);
 if(p==='/api/rehab-records'||p==='/api/rehab-import')return handleRehab(req,u);
-if(p==='/api/aid-committee-records')return handleAidCommittee(req,u);if(p==='/api/youth-records')return handleYouth(req,u);if(p==='/api/youth-records')return handleYouth(req,u);
+if(p==='/api/aid-committee-records')return handleAidCommittee(req,u);if(p==='/api/youth-records')return handleYouth(req,u);
 if(p==='/api/mental-health-records'||p==='/api/mental-health-import')return handleMentalHealth(req,u);
 if(p==='/api/water-operations'||p==='/api/water-import')return handleWater(req,u);
 if(p==='/api/awareness-activities'||p==='/api/awareness-import')return handleAwareness(req,u);
