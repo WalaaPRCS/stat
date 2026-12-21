@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 const norm=value=>String(value??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
 const validName=value=>typeof value==='string'&&value.trim().length>0&&value.trim().length<=160;
 const regions=['شمال غزة','غزة','الوسطى','خانيونس','رفح'];
-const inputModeForBranch=name=>{const value=norm(name);return (value.includes('اطفال')&&(value.includes('عياد')||value.includes('جراح')))?'gender':'age_gender'};
+const inputModeForBranch=name=>{const value=norm(name);if(['صيدل','مختبر','اشع'].some(token=>value.includes(token)))return 'total';return (value.includes('اطفال')&&(value.includes('عياد')||value.includes('جراح')))?'gender':'age_gender'};
 
 export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
   sql.exec(`
@@ -60,6 +60,15 @@ export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
   sql.exec('CREATE TABLE IF NOT EXISTS hospital_branch_repairs(key TEXT PRIMARY KEY,completed_at TEXT NOT NULL)');
   if(!sql.prepare('SELECT 1 FROM hospital_branch_repairs WHERE key=?').get('restore-dental-links-v1')){sql.prepare("INSERT OR IGNORE INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id) SELECT dl.hospital_id,dl.service_type_id,dl.department_id,b.id FROM hospital_department_links dl JOIN hospital_branch_catalog b ON b.department_id=dl.department_id WHERE b.name LIKE '%أسنان%' OR b.name LIKE '%اسنان%'").run();sql.prepare('INSERT INTO hospital_branch_repairs(key,completed_at) VALUES(?,?)').run('restore-dental-links-v1',new Date().toISOString());}
   if(!sql.prepare('SELECT 1 FROM hospital_branch_repairs WHERE key=?').get('restore-dental-catalog-v2')){let dental=sql.prepare("SELECT b.id FROM hospital_branch_catalog b WHERE b.name LIKE '%أسنان%' OR b.name LIKE '%اسنان%' LIMIT 1").get();const dep=sql.prepare("SELECT id FROM hospital_department_catalog WHERE name LIKE '%العيادات الخارجية%' LIMIT 1").get();if(!dental&&dep){const id='branch-'+randomUUID();sql.prepare('INSERT INTO hospital_branch_catalog(id,department_id,name,norm,input_mode) VALUES(?,?,?,?,?)').run(id,dep.id,'الأسنان',norm('الأسنان'),'age_gender');dental={id}}if(dental&&dep)sql.prepare('INSERT OR IGNORE INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id) SELECT dl.hospital_id,dl.service_type_id,dl.department_id,? FROM hospital_department_links dl WHERE dl.department_id=?').run(dental.id,dep.id);sql.prepare('INSERT INTO hospital_branch_repairs(key,completed_at) VALUES(?,?)').run('restore-dental-catalog-v2',new Date().toISOString());}
+  // Add deaths beside martyrs wherever the martyrs statistic is configured.
+  if(!sql.prepare('SELECT 1 FROM hospital_branch_repairs WHERE key=?').get('add-deaths-beside-martyrs-v1')){
+    for(const martyr of sql.prepare("SELECT id,department_id FROM hospital_branch_catalog WHERE name LIKE '%شهداء%' OR name LIKE '%شهيد%'").all()){
+      let deaths=sql.prepare('SELECT id FROM hospital_branch_catalog WHERE department_id=? AND norm=?').get(martyr.department_id,norm('حالات الوفاة'));
+      if(!deaths){deaths={id:'branch-'+randomUUID()};sql.prepare('INSERT INTO hospital_branch_catalog(id,department_id,name,norm,input_mode) VALUES(?,?,?,?,?)').run(deaths.id,martyr.department_id,'حالات الوفاة',norm('حالات الوفاة'),'age_gender')}
+      sql.prepare('INSERT OR IGNORE INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id) SELECT hospital_id,service_type_id,department_id,? FROM hospital_branch_links WHERE branch_id=?').run(deaths.id,martyr.id);
+    }
+    sql.prepare('INSERT INTO hospital_branch_repairs(key,completed_at) VALUES(?,?)').run('add-deaths-beside-martyrs-v1',new Date().toISOString());
+  }
 
   const getHospital=id=>sql.prepare('SELECT * FROM hospitals WHERE id=?').get(id);
   const getService=id=>sql.prepare('SELECT * FROM hospital_service_types WHERE id=?').get(id);
@@ -190,7 +199,7 @@ export function hospitalActivityService(sql,out){
     const departments=sql.prepare('SELECT d.id,d.name,d.description,l.age_gender_breakdown FROM hospital_department_links l JOIN hospital_department_catalog d ON d.id=l.department_id WHERE l.hospital_id=? AND l.service_type_id=? ORDER BY l.sort_order,d.name').all(hospitalId,typeId);
     return departments.map(department=>{
       const allBranches=sql.prepare('SELECT b.id,b.name,b.input_mode FROM hospital_branch_catalog b JOIN hospital_branch_links bl ON bl.branch_id=b.id AND bl.hospital_id=? AND bl.service_type_id=? AND bl.department_id=? WHERE b.department_id=? ORDER BY b.name').all(hospitalId,typeId,department.id,department.id);
-      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:'عدد الحالات',inputMode:'age_gender'}])};
+      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:'إجمالي المستفيدين',inputMode:inputModeForBranch(department.name)}])};
     });
   };
   const canWrite=(user,hospitalId)=>user?.role==='admin'||['entry','custom'].includes(user?.role)&&user.scope==='hospital'&&user.facility===hospitalId;
