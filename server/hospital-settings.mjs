@@ -199,7 +199,8 @@ export function hospitalActivityService(sql,out){
     const departments=sql.prepare('SELECT d.id,d.name,d.description,l.age_gender_breakdown FROM hospital_department_links l JOIN hospital_department_catalog d ON d.id=l.department_id WHERE l.hospital_id=? AND l.service_type_id=? ORDER BY l.sort_order,d.name').all(hospitalId,typeId);
     return departments.map(department=>{
       const allBranches=sql.prepare('SELECT b.id,b.name,b.input_mode FROM hospital_branch_catalog b JOIN hospital_branch_links bl ON bl.branch_id=b.id AND bl.hospital_id=? AND bl.service_type_id=? AND bl.department_id=? WHERE b.department_id=? ORDER BY b.name').all(hospitalId,typeId,department.id,department.id);
-      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:'إجمالي المستفيدين',inputMode:inputModeForBranch(department.name)}])};
+      const departmentMode=inputModeForBranch(department.name);
+      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:departmentMode==='total'?'total':branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:departmentMode==='total'?'إجمالي المستفيدين':'عدد الحالات',inputMode:departmentMode}])};
     });
   };
   const canWrite=(user,hospitalId)=>user?.role==='admin'||['entry','custom'].includes(user?.role)&&user.scope==='hospital'&&user.facility===hospitalId;
