@@ -242,7 +242,7 @@ export function hospitalActivityService(sql,out){
       for(const field of fields){
         let value=body.values[field.key];
         if(field.inputMode==='age_gender'||field.inputMode==='gender'){
-          if(value==null||value===''){values[field.key]={breakdown:null,total:0};continue}
+          if(value==null||value===''){values[field.key]={breakdown:null,total:null};continue}
           if(Number.isSafeInteger(value)&&value>=0){values[field.key]={breakdown:null,total:value};continue}
           if(!value||typeof value!=='object'||Array.isArray(value))return out({error:'أدخل تفاصيل الجنس والعمر المطلوبة لكل فرع'},400);
           const ageKeys=['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];
