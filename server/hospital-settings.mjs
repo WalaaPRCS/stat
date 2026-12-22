@@ -42,7 +42,6 @@ export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
   if(!sql.prepare('PRAGMA table_info(hospital_department_links)').all().some(c=>c.name==='age_gender_breakdown')){sql.exec('ALTER TABLE hospital_department_links ADD COLUMN age_gender_breakdown INTEGER NOT NULL DEFAULT 0');sql.exec("UPDATE hospital_department_links SET age_gender_breakdown=1 WHERE department_id IN (SELECT id FROM hospital_department_catalog WHERE name LIKE '%العيادات الخارجية%')");}
   if(!sql.prepare('PRAGMA table_info(hospital_department_links)').all().some(c=>c.name==='input_mode'))sql.exec("ALTER TABLE hospital_department_links ADD COLUMN input_mode TEXT NOT NULL DEFAULT 'age_gender'");
   if(!sql.prepare('PRAGMA table_info(hospital_branch_catalog)').all().some(c=>c.name==='input_mode'))sql.exec("ALTER TABLE hospital_branch_catalog ADD COLUMN input_mode TEXT NOT NULL DEFAULT 'age_gender'");
-  for(const branch of sql.prepare('SELECT id,name FROM hospital_branch_catalog').all())sql.prepare('UPDATE hospital_branch_catalog SET input_mode=? WHERE id=?').run(inputModeForBranch(branch.name),branch.id);
   // Keep normalized hospital names available for duplicate checks across application restarts.
   if(!sql.prepare('PRAGMA table_info(hospitals)').all().some(c=>c.name==='norm_name'))sql.exec('ALTER TABLE hospitals ADD COLUMN norm_name TEXT');
   for(const h of sql.prepare('SELECT id,name FROM hospitals WHERE norm_name IS NULL').all())sql.prepare('UPDATE hospitals SET norm_name=? WHERE id=?').run(norm(h.name),h.id);
@@ -181,7 +180,7 @@ export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
         if(!getDepartment(b.id))throw bad('القسم الرئيسي غير موجود');if(sql.prepare('SELECT 1 FROM hospital_department_links WHERE department_id=? LIMIT 1').get(b.id))throw conflict('أزل ارتباط القسم من المستشفيات أولًا');if(sql.prepare('SELECT 1 FROM hospital_branch_catalog WHERE department_id=? LIMIT 1').get(b.id))throw conflict('احذف فروع القسم أولًا');sql.prepare('DELETE FROM hospital_department_catalog WHERE id=?').run(b.id);return {saved:true};
       }
       if(b.action==='branch.save'){
-        if(!getDepartment(b.departmentId))throw bad('القسم الرئيسي غير موجود');if(!validName(b.name))throw bad('أدخل اسم فرع صالحًا');if(!b.hospitalId||!b.serviceTypeId||!getHospital(b.hospitalId)||!linked(b.hospitalId,b.serviceTypeId,b.departmentId)&&!sql.prepare('SELECT 1 FROM hospital_department_links WHERE hospital_id=? AND service_type_id=? AND department_id=?').get(b.hospitalId,b.serviceTypeId,b.departmentId))throw bad('اختر ارتباطًا صالحًا بالمستشفى ونوع الخدمة');const id=b.id||'branch-'+randomUUID();const dupe=sql.prepare('SELECT b.id FROM hospital_branch_catalog b JOIN hospital_branch_links bl ON bl.branch_id=b.id WHERE b.department_id=? AND b.norm=? AND bl.hospital_id=? AND bl.service_type_id=? AND b.id<>?').get(b.departmentId,norm(b.name),b.hospitalId,b.serviceTypeId,id);if(dupe)throw conflict('الفرع موجود تحت هذا القسم في هذا المستشفى');if(b.id&&!getBranch(b.id))throw bad('الفرع غير موجود');if(scopedHospital&&b.id&&!sql.prepare('SELECT 1 FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').get(b.id,b.hospitalId,b.serviceTypeId))throw bad('الفرع غير مرتبط بالمرفق المحدد');if(b.id)sql.prepare('UPDATE hospital_branch_catalog SET name=?,norm=?,input_mode=? WHERE id=?').run(b.name.trim(),norm(b.name),inputModeForBranch(b.name),id);else sql.prepare('INSERT INTO hospital_branch_catalog(id,department_id,name,norm,input_mode) VALUES(?,?,?,?,?)').run(id,b.departmentId,b.name.trim(),norm(b.name),inputModeForBranch(b.name));sql.prepare('INSERT OR IGNORE INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id) VALUES(?,?,?,?)').run(b.hospitalId,b.serviceTypeId,b.departmentId,id);return {saved:true,id};
+        if(!getDepartment(b.departmentId))throw bad('القسم الرئيسي غير موجود');if(!validName(b.name))throw bad('أدخل اسم فرع صالحًا');if(!b.hospitalId||!b.serviceTypeId||!getHospital(b.hospitalId)||!linked(b.hospitalId,b.serviceTypeId,b.departmentId)&&!sql.prepare('SELECT 1 FROM hospital_department_links WHERE hospital_id=? AND service_type_id=? AND department_id=?').get(b.hospitalId,b.serviceTypeId,b.departmentId))throw bad('اختر ارتباطًا صالحًا بالمستشفى ونوع الخدمة');const inputMode=b.inputMode||inputModeForBranch(b.name);if(!['age_gender','age','gender','total'].includes(inputMode))throw bad('اختر طريقة إدخال الإحصائية');const id=b.id||'branch-'+randomUUID();const dupe=sql.prepare('SELECT b.id FROM hospital_branch_catalog b JOIN hospital_branch_links bl ON bl.branch_id=b.id WHERE b.department_id=? AND b.norm=? AND bl.hospital_id=? AND bl.service_type_id=? AND b.id<>?').get(b.departmentId,norm(b.name),b.hospitalId,b.serviceTypeId,id);if(dupe)throw conflict('الفرع موجود تحت هذا القسم في هذا المستشفى');if(b.id&&!getBranch(b.id))throw bad('الفرع غير موجود');if(scopedHospital&&b.id&&!sql.prepare('SELECT 1 FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').get(b.id,b.hospitalId,b.serviceTypeId))throw bad('الفرع غير مرتبط بالمرفق المحدد');if(b.id)sql.prepare('UPDATE hospital_branch_catalog SET name=?,norm=?,input_mode=? WHERE id=?').run(b.name.trim(),norm(b.name),inputMode,id);else sql.prepare('INSERT INTO hospital_branch_catalog(id,department_id,name,norm,input_mode) VALUES(?,?,?,?,?)').run(id,b.departmentId,b.name.trim(),norm(b.name),inputMode);sql.prepare('INSERT OR IGNORE INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id) VALUES(?,?,?,?)').run(b.hospitalId,b.serviceTypeId,b.departmentId,id);return {saved:true,id};
       }
       if(b.action==='branch.delete'){if(!getBranch(b.id))throw bad('الفرع غير موجود');if(!b.hospitalId||!b.serviceTypeId)throw bad('حدد المستشفى ونوع الخدمة لإزالة الفرع من هذا المرفق');const result=sql.prepare('DELETE FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').run(b.id,b.hospitalId,b.serviceTypeId);if(!result.changes)throw bad('الفرع غير مرتبط بالمستشفى ونوع الخدمة المحددين');return {saved:true,removed:true}}
       throw bad('الإجراء غير معروف');
@@ -200,7 +199,7 @@ export function hospitalActivityService(sql,out){
     return departments.map(department=>{
       const allBranches=sql.prepare('SELECT b.id,b.name,b.input_mode FROM hospital_branch_catalog b JOIN hospital_branch_links bl ON bl.branch_id=b.id AND bl.hospital_id=? AND bl.service_type_id=? AND bl.department_id=? WHERE b.department_id=? ORDER BY b.name').all(hospitalId,typeId,department.id,department.id);
       const departmentMode=inputModeForBranch(department.name);
-      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:departmentMode==='total'?'total':branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:departmentMode==='total'?'إجمالي المستفيدين':'عدد الحالات',inputMode:departmentMode}])};
+      return {...department,fields:(allBranches.length?allBranches.map(branch=>({key:'b:'+branch.id,branchId:branch.id,label:branch.name,inputMode:branch.input_mode||inputModeForBranch(branch.name)})): [{key:'d:'+department.id,branchId:null,label:departmentMode==='total'?'إجمالي المستفيدين':'عدد الحالات',inputMode:departmentMode}])};
     });
   };
   const canWrite=(user,hospitalId)=>user?.role==='admin'||['entry','custom'].includes(user?.role)&&user.scope==='hospital'&&user.facility===hospitalId;
@@ -241,13 +240,13 @@ export function hospitalActivityService(sql,out){
       const values={};
       for(const field of fields){
         let value=body.values[field.key];
-        if(field.inputMode==='age_gender'||field.inputMode==='gender'){
+        if(['age_gender','age','gender'].includes(field.inputMode)){
           if(value==null||value===''){values[field.key]={breakdown:null,total:null};continue}
           if(Number.isSafeInteger(value)&&value>=0){values[field.key]={breakdown:null,total:value};continue}
           if(!value||typeof value!=='object'||Array.isArray(value))return out({error:'أدخل تفاصيل الجنس والعمر المطلوبة لكل فرع'},400);
-          const ageKeys=['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'];
-          const keys=field.inputMode==='gender'?['male','female']:ageKeys;
-          const compatible=['male','female',...ageKeys];
+          const ageGenderKeys=['male_under18','female_under18','male_18_65','female_18_65','male_over65','female_over65'],ageOnlyKeys=['under18','age18_65','over65'];
+          const keys=field.inputMode==='gender'?['male','female']:field.inputMode==='age'?ageOnlyKeys:ageGenderKeys;
+          const compatible=['male','female',...ageOnlyKeys,...ageGenderKeys];
           // The browser can submit extra empty keys when sections are collapsed.
           // Ignore unknown/empty keys and validate only values that map to this field.
           const cleanValue={};
@@ -255,11 +254,13 @@ export function hospitalActivityService(sql,out){
             if(Object.prototype.hasOwnProperty.call(value,key)) cleanValue[key]=value[key];
           }
           value=cleanValue;
-          const hasAge=Object.keys(value).some(key=>ageKeys.includes(key));
+          const hasAgeGender=Object.keys(value).some(key=>ageGenderKeys.includes(key)),hasAgeOnly=Object.keys(value).some(key=>ageOnlyKeys.includes(key));
           const hasGender=Object.keys(value).some(key=>key==='male'||key==='female');
-          if(field.inputMode==='gender'&&hasAge){
-            value={male:ageKeys.filter(key=>key.startsWith('male_')).reduce((sum,key)=>sum+(Number.isSafeInteger(value[key])?value[key]:0),0),female:ageKeys.filter(key=>key.startsWith('female_')).reduce((sum,key)=>sum+(Number.isSafeInteger(value[key])?value[key]:0),0)};
-          }else if(field.inputMode!=='gender'&&hasGender&&!hasAge){
+          if(field.inputMode==='gender'&&hasAgeGender){
+            value={male:ageGenderKeys.filter(key=>key.startsWith('male_')).reduce((sum,key)=>sum+(Number.isSafeInteger(value[key])?value[key]:0),0),female:ageGenderKeys.filter(key=>key.startsWith('female_')).reduce((sum,key)=>sum+(Number.isSafeInteger(value[key])?value[key]:0),0)};
+          }else if(field.inputMode==='age'&&hasAgeGender){
+            value={under18:(Number(value.male_under18)||0)+(Number(value.female_under18)||0),age18_65:(Number(value.male_18_65)||0)+(Number(value.female_18_65)||0),over65:(Number(value.male_over65)||0)+(Number(value.female_over65)||0)};
+          }else if((field.inputMode==='age_gender'&&hasGender&&!hasAgeGender)||(field.inputMode==='age'&&hasGender&&!hasAgeOnly)){
             values[field.key]={breakdown:null,total:(Number.isSafeInteger(value.male)?value.male:0)+(Number.isSafeInteger(value.female)?value.female:0)};continue
           }
           const detail={};for(const key of keys){const part=value[key];if(part==null||part===''){detail[key]=0;continue}if(!Number.isSafeInteger(part)||part<0)return out({error:'القيم يجب أن تكون أعدادًا صحيحة غير سالبة'},400);detail[key]=part}
