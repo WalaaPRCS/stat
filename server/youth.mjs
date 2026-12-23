@@ -27,13 +27,15 @@ export function youthService(sql, out, hasPermission) {
       const value = Number(body[key] ?? 0);
       return Number.isSafeInteger(value) && value >= 0 ? value : null;
     };
-    const counts = ['volunteer_male', 'volunteer_female', 'activity_male', 'activity_female'].map(integer);
+    const counts = ['volunteer_male', 'volunteer_female'].map(integer);
+    const activityMale = integer('activity_male') ?? 0, activityFemale = integer('activity_female') ?? 0;
     const valid = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) &&
-      regions.includes(body.volunteer_region) && regions.includes(body.activity_region) &&
+      regions.includes(body.volunteer_region) &&
       String(body.department || '').trim() && !counts.some(x => x === null);
     if (!valid) return null;
     return [body.date, String(body.department).trim(), body.volunteer_region, counts[0], counts[1],
-      body.activity_region, counts[2], counts[3], body.activity_desc || '', body.notes || ''];
+      regions.includes(body.activity_region) ? body.activity_region : body.volunteer_region,
+      activityMale, activityFemale, body.activity_desc || '', body.notes || ''];
   };
 
   return async (req, user) => {
@@ -73,7 +75,7 @@ export function youthService(sql, out, hasPermission) {
     }
 
     const row = values(body);
-    if (!row) return out({ error: 'تحقق من التاريخ والقسم والمحافظتين والأعداد' }, 400);
+    if (!row) return out({ error: 'تحقق من التاريخ والقسم ومحافظة تبعية المتطوع والأعداد' }, 400);
     const id = body.id || randomUUID(), action = body.id ? 'edit' : 'create';
     if (!hasPermission(user, action)) return out({ error: 'لا تملك صلاحية ' + (action === 'edit' ? 'التعديل' : 'الإضافة') }, 403);
     save.run(id, ...row, user.id, new Date().toISOString());
