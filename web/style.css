@@ -871,3 +871,11 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .hospital-daily-pager .numbers button:disabled{opacity:.4;cursor:not-allowed}
 .hospital-daily-pager label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .hospital-daily-pager select.control{width:auto;min-width:72px}
+
+/* Grouped daily hospital statistics */
+.hospital-daily-date{color:var(--red);background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px;font-weight:600;direction:ltr}
+.hospital-daily-service{border:1px solid var(--line);border-radius:8px;padding:14px;margin:0 0 16px;overflow-x:auto}
+.hospital-daily-service-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px}
+.hospital-daily-service-head h3{margin:0;font-size:16px;color:var(--red)}
+.hospital-daily-service-head span{font-weight:700}
+.hospital-daily-service-head .hs-actions{display:flex;gap:8px;flex-wrap:wrap}

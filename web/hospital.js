@@ -53,17 +53,45 @@ function hospitalDailyPagerMarkup({total,pages,start,rows}){
  const visible=[...new Set([1,pages,...Array.from({length:5},(_,i)=>page+i-2)].filter(n=>n>=1&&n<=pages))].sort((a,b)=>a-b);
  const button=(n,label,disabled=false,selected=false)=>'<button type="button" data-hospital-daily-page="'+n+'" aria-label="'+label+'" '+(disabled?'disabled ':'')+(selected?'class="selected" aria-current="page"':'')+'>'+((label==='الصفحة الأولى')?'«':(label==='الصفحة السابقة')?'‹':(label==='الصفحة التالية')?'›':(label==='الصفحة الأخيرة')?'»':num(n))+'</button>';
  const numbers=visible.map((n,i)=>(i&&n-visible[i-1]>1?'<span aria-hidden="true">…</span>':'')+button(n,'الصفحة '+n,false,n===page)).join('');
- return '<div class="table-foot hospital-daily-pager"><span aria-live="polite">عرض '+num(total?start+1:0)+'–'+num(start+rows.length)+' من '+num(total)+' سجل · صفحة '+num(page)+' من '+num(pages)+'</span><nav class="numbers" aria-label="صفحات الإحصائيات اليومية">'+button(1,'الصفحة الأولى',page===1)+button(page-1,'الصفحة السابقة',page===1)+numbers+button(page+1,'الصفحة التالية',page===pages)+button(pages,'الصفحة الأخيرة',page===pages)+'</nav><label>عدد الصفوف في الصفحة <select id="hospital-daily-size" class="control" aria-label="عدد الصفوف في الصفحة">'+hospitalDailySizes.map(n=>'<option value="'+n+'" '+(size===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div>';
+ return '<div class="table-foot hospital-daily-pager"><span aria-live="polite">عرض '+num(total?start+1:0)+'–'+num(start+rows.length)+' من '+num(total)+' صف · صفحة '+num(page)+' من '+num(pages)+'</span><nav class="numbers" aria-label="صفحات الإحصائيات اليومية">'+button(1,'الصفحة الأولى',page===1)+button(page-1,'الصفحة السابقة',page===1)+numbers+button(page+1,'الصفحة التالية',page===pages)+button(pages,'الصفحة الأخيرة',page===pages)+'</nav><label>عدد الصفوف في الصفحة <select id="hospital-daily-size" class="control" aria-label="عدد الصفوف في الصفحة">'+hospitalDailySizes.map(n=>'<option value="'+n+'" '+(size===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div>';
+}
+function hospitalDailyFilteredRecords(){
+ const account=currentAccount(),permitted=account?.role==='admin'?null:account?.scope==='hospital'?account.facility:'__none__';
+ return (HospitalActivity.records||[]).filter(r=>(permitted===null||r.hospital_id===permitted)&&(DBState.hospital==='الكل'||r.hospital_id===DBState.hospital)&&(!DBState.from||r.date>=DBState.from)&&(!DBState.to||r.date<=DBState.to)&&(!DBState.search||r.hospital_name.includes(DBState.search)||r.date.includes(DBState.search)));
+}
+function hospitalDailyGroupRecords(records){
+ const days=new Map(),groups=new Set();
+ for(const record of records){
+  const key=JSON.stringify([record.hospital_id,record.date]);
+  let day=days.get(key);
+  if(!day){day={hospital_id:record.hospital_id,hospital_name:record.hospital_name,date:record.date,records:[],totals:new Map(),total:0};days.set(key,day)}
+  day.records.push(record);
+  for(const entry of record.entries){
+   if(entry.value==null)continue;
+   const value=Number(entry.value)||0;
+   groups.add(entry.departmentName);
+   day.totals.set(entry.departmentName,(day.totals.get(entry.departmentName)||0)+value);
+   day.total+=value;
+  }
+ }
+ return {days:[...days.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.hospital_name.localeCompare(b.hospital_name,'ar')||a.hospital_id.localeCompare(b.hospital_id)),groups:[...groups]};
+}
+function canHospitalDailyAction(record,action){
+ const account=currentAccount();
+ if(account?.role==='admin')return true;
+ return ['entry','custom'].includes(account?.role)&&account.scope==='hospital'&&account.facility===record.hospital_id&&(Array.isArray(account.permissions)?account.permissions.includes(action):account.role==='entry');
 }
 function dailyRecordTable(){
  if(!HospitalActivity.records&&!HospitalActivity.recordsBusy&&!HospitalActivity.recordsError)loadHospitalActivityRecords();
  if(HospitalActivity.recordsError)return '<p class="muted">'+esc(HospitalActivity.recordsError)+' <button type="button" class="btn" id="activity-records-retry">إعادة المحاولة</button></p>';
  if(!HospitalActivity.records)return '<p class="muted">تحميل الإحصائيات اليومية…</p>';
- const account=currentAccount(),permitted=account?.role==='admin'?null:account?.scope==='hospital'?account.facility:'__none__';
- const list=HospitalActivity.records.filter(r=>(permitted===null||r.hospital_id===permitted)&&(DBState.hospital==='الكل'||r.hospital_id===DBState.hospital)&&(!DBState.from||r.date>=DBState.from)&&(!DBState.to||r.date<=DBState.to)&&(!DBState.search||r.hospital_name.includes(DBState.search)||r.date.includes(DBState.search)));
- const pagination=hospitalDailyPage(list,JSON.stringify([permitted,DBState.hospital,DBState.from,DBState.to,DBState.search]));
- const groups=[...new Set(list.flatMap(r=>r.entries.filter(e=>e.value!==null).map(e=>e.departmentName)))];
- const rows=pagination.rows.map(r=>{const total=r.entries.reduce((s,e)=>s+(e.value??0),0);return '<tr><td>'+esc(r.hospital_name)+'</td><td><button type="button" class="link-btn activity-details-open" data-id="'+esc(r.id)+'">'+esc(r.date)+'</button></td>'+groups.map(g=>'<td>'+num(r.entries.filter(e=>e.value!==null&&e.departmentName===g).reduce((s,e)=>s+(e.value??0),0))+'</td>').join('')+'<td><strong>'+num(total)+'</strong></td><td><button type="button" class="icon-btn activity-edit" data-id="'+esc(r.id)+'" title="تعديل" aria-label="تعديل">✎</button> <button type="button" class="icon-btn danger activity-delete" data-id="'+esc(r.id)+'" title="حذف" aria-label="حذف">🗑</button></td></tr>'});
+ const account=currentAccount(),{days,groups}=hospitalDailyGroupRecords(hospitalDailyFilteredRecords());
+ const pagination=hospitalDailyPage(days,JSON.stringify([account?.role,account?.scope,account?.facility,DBState.hospital,DBState.from,DBState.to,DBState.search]));
+ const rows=pagination.rows.map(day=>{
+  const detailAttrs=' data-hospital-daily-details data-hospital="'+esc(day.hospital_id)+'" data-date="'+esc(day.date)+'"';
+  const canManage=day.records.some(record=>canHospitalDailyAction(record,'edit')||canHospitalDailyAction(record,'delete'));
+  return '<tr><td>'+esc(day.hospital_name)+'</td><td><button type="button" class="link-btn hospital-daily-date"'+detailAttrs+'>'+esc(day.date)+'</button></td>'+groups.map(g=>'<td>'+num(day.totals.get(g)||0)+'</td>').join('')+'<td><strong>'+num(day.total)+'</strong></td><td>'+(canManage?'<button type="button" class="btn"'+detailAttrs+'>إدارة السجلات</button>':'—')+'</td></tr>';
+ });
  return '<div class="table-wrap"><table><thead><tr><th>المستشفى</th><th>التاريخ</th>'+groups.map(g=>'<th>'+esc(g)+'</th>').join('')+'<th>الإجمالي</th><th>إجراءات</th></tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+(groups.length+4)+'">لا توجد إحصائيات يومية ضمن الفلاتر المختارة.</td></tr>')+'</tbody></table></div>'+hospitalDailyPagerMarkup(pagination);
 }
 
@@ -147,11 +175,41 @@ function hospitalActivityRows(){
  return '<section class="panel section-gap"><div class="panel-head"><div><h2>إحصائيات الأقسام والفروع</h2><p class="subtitle">'+(view==='daily'?'الإحصائيات اليومية التفصيلية':'أرشيف الإحصائيات بالمجاميع')+'</p></div><a class="btn primary" href="#entry">إضافة إحصائية</a></div><div class="tabs activity-tabs"><button class="tab '+(view==='daily'?'active':'')+'" data-activity-view="daily">الإحصائيات اليومية</button><button class="tab '+(view==='archive'?'active':'')+'" data-activity-view="archive">أرشيف الإحصائيات</button></div><div class="table-wrap"><table><thead><tr>'+(view==='daily'?'<th>المستشفى</th><th>التاريخ</th><th>نوع الخدمة</th><th>القسم والفرع</th><th>الإجمالي</th><th>إجراءات</th>':'<th>المستشفى</th><th>التاريخ</th><th>نوع الخدمة</th><th>عدد البنود</th><th>المجموع</th><th>التفاصيل</th><th>إجراءات</th>')+'</tr></thead><tbody>'+rows.join('')+(rows.length?'':'<tr><td colspan="'+(view==='daily'?6:7)+'">لا توجد إحصائيات ضمن هذا التبويب والفلاتر المختارة.</td></tr>')+'</tbody></table></div></section>'
 }
 
+function hospitalActivityDetailBody(record){
+ const groups=[...new Set(record.entries.map(e=>e.departmentName))];const body=groups.map(group=>'<h3>'+esc(group)+'</h3><table class="nested-table"><thead><tr><th>الفرع / البند</th><th>الإجمالي</th><th>تفاصيل العمر والجنس</th></tr></thead><tbody>'+record.entries.filter(e=>e.departmentName===group).map(e=>'<tr><td>'+esc(e.label)+'</td><td>'+num(e.value)+'</td><td>'+((e.breakdown&&typeof e.breakdown==='object')?(()=>{const b=e.breakdown,age=[['أقل من 18','male_under18','female_under18'],['من 18 إلى 65','male_18_65','female_18_65'],['أكثر من 65','male_over65','female_over65']];if(Object.prototype.hasOwnProperty.call(b,'male')||Object.prototype.hasOwnProperty.call(b,'female'))return '<table class="nested-table"><thead><tr><th>الفئة</th><th>ذكور</th><th>إناث</th></tr></thead><tbody><tr><td>الإجمالي</td><td>'+num(b.male)+'</td><td>'+num(b.female)+'</td></tr></tbody></table>';return '<table class="nested-table"><thead><tr><th>الفئة العمرية</th><th>ذكور</th><th>إناث</th></tr></thead><tbody>'+age.map(([label,m,f])=>'<tr><td>'+label+'</td><td>'+num(b[m])+'</td><td>'+num(b[f])+'</td></tr>').join('')+'</tbody></table>'})():'—')+'</td></tr>').join('')+'</tbody></table>').join('');
+ return body;
+}
+function showHospitalDailyDetails(hospitalId,date){
+ const {days}=hospitalDailyGroupRecords(hospitalDailyFilteredRecords().filter(record=>record.hospital_id===hospitalId&&record.date===date));
+ const day=days[0];if(!day)return;
+ document.querySelector('.activity-detail-modal')?.remove();
+ const body=day.records.map(record=>{
+  const actions=(canHospitalDailyAction(record,'edit')?'<button type="button" class="btn" data-hospital-modal-edit="'+esc(record.id)+'">تعديل</button>':'')+(canHospitalDailyAction(record,'delete')?'<button type="button" class="btn danger" data-hospital-modal-delete="'+esc(record.id)+'">حذف</button>':'');
+  const total=record.entries.reduce((sum,e)=>sum+(Number(e.value)||0),0);
+  return '<section class="hospital-daily-service"><header class="hospital-daily-service-head"><div><h3>'+esc(record.service_type_name)+'</h3><span>الإجمالي: '+num(total)+'</span></div><div class="hs-actions">'+actions+'</div></header>'+hospitalActivityDetailBody(record)+'</section>';
+ }).join('');
+ document.body.insertAdjacentHTML('beforeend','<div class="cath-modal-backdrop activity-detail-modal"><section class="cath-modal" role="dialog" aria-modal="true" aria-label="تفاصيل الإحصائية اليومية"><header class="cath-modal-head"><div><h2>'+esc(day.hospital_name)+'</h2><p>'+esc(day.date)+' · الإجمالي اليومي: '+num(day.total)+'</p></div><button type="button" class="btn activity-detail-close">إغلاق ×</button></header><div class="cath-modal-body">'+body+'</div></section></div>');
+ const modal=document.querySelector('.activity-detail-modal');
+ modal.querySelector('.activity-detail-close').onclick=()=>modal.remove();
+ modal.querySelectorAll('[data-hospital-modal-edit]').forEach(button=>button.onclick=()=>{
+  const record=day.records.find(r=>r.id===button.dataset.hospitalModalEdit);if(!record||!canHospitalDailyAction(record,'edit'))return;
+  modal.remove();DBState.edit={...record,activity:true};HospitalActivity.selectedHospital=record.hospital_id;HospitalActivity.selectedType=record.service_type_id;location.hash='entry';render();
+ });
+ modal.querySelectorAll('[data-hospital-modal-delete]').forEach(button=>button.onclick=async()=>{
+  const record=day.records.find(r=>r.id===button.dataset.hospitalModalDelete);if(!record||!canHospitalDailyAction(record,'delete')||!confirm('حذف إحصائية '+record.service_type_name+' في '+record.hospital_name+' بتاريخ '+record.date+' فقط؟'))return;
+  button.disabled=true;
+  try{
+   await api('hospital-activity-records',{action:'delete',id:record.id,hospital:record.hospital_id});
+   HospitalActivity.records=HospitalActivity.records?.filter(r=>r.id!==record.id)||[];
+   modal.remove();await loadHospitalActivityRecords(true);render();toast('تم حذف الإحصائية');
+  }catch(error){button.disabled=false;toast(error.message||'تعذر حذف الإحصائية')}
+ });
+}
 function bindHospitalActivityActions(){
  document.querySelectorAll('[data-hospital-daily-page]').forEach(button=>button.onclick=()=>{if(button.disabled)return;HospitalDailyPager.page=Number(button.dataset.hospitalDailyPage);render()});
  const dailySize=document.getElementById('hospital-daily-size');if(dailySize)dailySize.onchange=()=>{const size=Number(dailySize.value);if(!hospitalDailySizes.includes(size))return;HospitalDailyPager.size=size;HospitalDailyPager.page=1;render()};
  document.querySelectorAll('[data-activity-view]').forEach(button=>button.onclick=()=>{HospitalActivity.view=button.dataset.activityView;render()});
- document.querySelectorAll('.activity-details-open').forEach(button=>button.onclick=()=>{const record=HospitalActivity.records?.find(row=>row.id===button.dataset.id);if(!record)return;const groups=[...new Set(record.entries.map(e=>e.departmentName))];const body=groups.map(group=>'<h3>'+esc(group)+'</h3><table class="nested-table"><thead><tr><th>الفرع / البند</th><th>الإجمالي</th><th>تفاصيل العمر والجنس</th></tr></thead><tbody>'+record.entries.filter(e=>e.departmentName===group).map(e=>'<tr><td>'+esc(e.label)+'</td><td>'+num(e.value)+'</td><td>'+((e.breakdown&&typeof e.breakdown==='object')?(()=>{const b=e.breakdown,age=[['أقل من 18','male_under18','female_under18'],['من 18 إلى 65','male_18_65','female_18_65'],['أكثر من 65','male_over65','female_over65']];if(Object.prototype.hasOwnProperty.call(b,'male')||Object.prototype.hasOwnProperty.call(b,'female'))return '<table class="nested-table"><thead><tr><th>الفئة</th><th>ذكور</th><th>إناث</th></tr></thead><tbody><tr><td>الإجمالي</td><td>'+num(b.male)+'</td><td>'+num(b.female)+'</td></tr></tbody></table>';return '<table class="nested-table"><thead><tr><th>الفئة العمرية</th><th>ذكور</th><th>إناث</th></tr></thead><tbody>'+age.map(([label,m,f])=>'<tr><td>'+label+'</td><td>'+num(b[m])+'</td><td>'+num(b[f])+'</td></tr>').join('')+'</tbody></table>'})():'—')+'</td></tr>').join('')+'</tbody></table>').join('');document.body.insertAdjacentHTML('beforeend','<div class="cath-modal-backdrop activity-detail-modal"><section class="cath-modal" role="dialog" aria-modal="true"><header class="cath-modal-head"><div><h2>'+esc(record.hospital_name)+'</h2><p>'+esc(record.date)+' · '+esc(record.service_type_name)+'</p></div><button class="btn activity-detail-close">إغلاق ×</button></header><div class="cath-modal-body">'+body+'</div></section></div>');document.querySelector('.activity-detail-close').onclick=()=>document.querySelector('.activity-detail-modal')?.remove()});
+ document.querySelectorAll('[data-hospital-daily-details]').forEach(button=>button.onclick=()=>showHospitalDailyDetails(button.dataset.hospital,button.dataset.date));
  document.getElementById('activity-records-retry')?.addEventListener('click',()=>{HospitalActivity.recordsError='';loadHospitalActivityRecords(true)});
  document.querySelectorAll('.activity-edit').forEach(button=>button.onclick=()=>{const record=HospitalActivity.records?.find(row=>row.id===button.dataset.id);if(!record)return;DBState.edit={...record,activity:true};HospitalActivity.selectedHospital=record.hospital_id;HospitalActivity.selectedType=record.service_type_id;location.hash='entry';render()});
  document.querySelectorAll('.activity-delete').forEach(button=>button.onclick=async()=>{const record=HospitalActivity.records?.find(row=>row.id===button.dataset.id);if(!record||!confirm('حذف إحصائية '+record.hospital_name+' بتاريخ '+record.date+'؟'))return;try{await api('hospital-activity-records',{action:'delete',id:record.id,hospital:record.hospital_id});await loadHospitalActivityRecords(true);toast('تم حذف الإحصائية')}catch(error){toast(error.message||'تعذر حذف الإحصائية')}});
