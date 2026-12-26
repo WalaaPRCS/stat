@@ -17,6 +17,7 @@
         row.hidden=row.dataset.zeroStatOriginalHidden==='true';
         delete row.dataset.zeroStatOriginalHidden;
       }
+      if(row.closest('table')?.hasAttribute('data-keep-zero-stat-rows'))return;
       const label=(row.innerText||row.textContent||'').toLocaleLowerCase();
       if(/مجموع|الإجمالي|اجمالي|المجموع|المعدل|متوسط|total|average/.test(label))return;
       if(row.querySelector('input,select,textarea'))return;

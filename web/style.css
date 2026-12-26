@@ -883,3 +883,17 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 /* Department totals in hospital daily detail tables */
 .hospital-department-detail>tfoot>tr>th,.hospital-department-detail>tfoot>tr>td{background:#fdf1f2;color:var(--red);border-top:2px solid #ebc4c9;border-bottom:1px solid #ebc4c9;font-weight:700;padding:12px 14px}
 .hospital-department-detail>tfoot strong{font-size:15px;color:var(--red)}
+
+/* Daily hospital column selection and export */
+.hospital-export-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hospital-daily-column-options{width:390px;max-height:65vh}
+.hospital-column-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.hospital-column-toolbar .btn{font-size:11px;padding:6px 9px}
+.hospital-column-group{border-top:1px solid var(--line);padding:7px 0}
+.hospital-column-group>summary{font-weight:700;cursor:pointer;list-style:revert;font-size:13px;padding:4px 2px}
+.hospital-column-group>div{padding-inline-start:14px}.hospital-column-group .hospital-column-branch{padding-inline-start:18px;font-weight:400}
+.hospital-daily-grid-table thead th{vertical-align:middle;white-space:normal;text-align:center;min-width:90px}
+.hospital-daily-grid-table thead th[scope="colgroup"]{background:#f6e9eb;color:var(--red);border-inline:1px solid var(--line)}
+.hospital-daily-grid-table thead tr+tr th{border-inline:1px solid var(--line);font-weight:600}
+
+.hospital-daily-column-options .hospital-column-main{font-weight:700;padding:5px 4px}.hospital-column-subgroups{padding-inline-start:22px}.hospital-column-subgroups>summary{cursor:pointer;font-size:12px;color:var(--muted);padding:4px 0;list-style:revert}.hospital-column-subgroups label{font-weight:400}
