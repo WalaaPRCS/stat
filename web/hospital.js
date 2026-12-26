@@ -149,9 +149,11 @@ function hospitalDailyTableGrid(){
  return '<div class="table-wrap"><table class="hospital-daily-grid-table" data-keep-zero-stat-rows>'+hospitalGroupedTableHead(columns,'إجراءات')+'<tbody>'+(rows.join('')||'<tr><td colspan="'+(flat.length+1)+'">لا توجد إحصائيات يومية ضمن الفلاتر المختارة.</td></tr>')+'</tbody></table></div>'+hospitalDailyPagerMarkup(pagination);
 }
 function dailyRecordTable(){
+ if(!HospitalActivity.settings&&!HospitalActivity.settingsBusy)loadHospitalActivitySettings();
  if(!HospitalActivity.records&&!HospitalActivity.recordsBusy&&!HospitalActivity.recordsError)loadHospitalActivityRecords();
  if(HospitalActivity.recordsError)return '<p class="muted">'+esc(HospitalActivity.recordsError)+' <button type="button" class="btn" id="activity-records-retry">إعادة المحاولة</button></p>';
  if(!HospitalActivity.records)return '<p class="muted">تحميل الإحصائيات اليومية…</p>';
+ if(!HospitalActivity.settings)return '<p class="muted">تحميل إعدادات أعمدة المستشفيات…</p>';
  return hospitalDailyColumnPicker()+'<div id="hospital-daily-grid">'+hospitalDailyTableGrid()+'</div>';
 }
 function hospitalTotalsPage(){
@@ -178,7 +180,7 @@ function legacyHospitalEntry(){const r=DBState.edit,readonly=r?.kind==='monthly'
 const HospitalActivity={settings:null,settingsBusy:false,settingsError:'',selectedHospital:'',selectedType:'',records:null,recordsBusy:false,recordsError:''};
 function currentAccount(){return typeof Account!=='undefined'?Account.user:null}
 function realEntry(){if(DBState.edit&&!DBState.edit.activity){legacyHospitalEntry();return}hospitalActivityEntry()}
-async function loadHospitalActivitySettings(){if(HospitalActivity.settingsBusy)return;HospitalActivity.settingsBusy=true;HospitalActivity.settingsError='';try{HospitalActivity.settings=await api('hospital-settings')}catch(error){HospitalActivity.settingsError=error.message||'تعذر تحميل إعدادات المستشفى'}finally{HospitalActivity.settingsBusy=false;if(location.hash==='#entry')render()}}
+async function loadHospitalActivitySettings(){if(HospitalActivity.settingsBusy)return;HospitalActivity.settingsBusy=true;HospitalActivity.settingsError='';try{HospitalActivity.settings=await api('hospital-settings')}catch(error){HospitalActivity.settingsError=error.message||'تعذر تحميل إعدادات المستشفى'}finally{HospitalActivity.settingsBusy=false;if(location.hash==='#entry'||location.hash==='#hospital-records'||location.hash==='#reports')render()}}
 function hospitalActivityEntry(){
  const record=DBState.edit?.activity?DBState.edit:null,legacyRecord=DBState.edit&&!DBState.edit.activity&&DBState.edit.kind==='daily'?DBState.edit:null,displayRecord=record||legacyRecord,account=currentAccount();
  if(!HospitalActivity.settings){main.innerHTML='<section class="panel empty"><h2>تحميل حقول نموذج المستشفى</h2><p>'+esc(HospitalActivity.settingsError||'يتم تحميل أنواع الخدمات والأقسام والفروع من الإعدادات…')+'</p>'+(HospitalActivity.settingsError?'<button class="btn" id="activity-settings-retry">إعادة المحاولة</button>':'')+'</section>';document.getElementById('activity-settings-retry')?.addEventListener('click',loadHospitalActivitySettings);if(!HospitalActivity.settingsBusy)loadHospitalActivitySettings();return}
