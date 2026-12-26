@@ -879,3 +879,7 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .hospital-daily-service-head h3{margin:0;font-size:16px;color:var(--red)}
 .hospital-daily-service-head span{font-weight:700}
 .hospital-daily-service-head .hs-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Department totals in hospital daily detail tables */
+.hospital-department-detail>tfoot>tr>th,.hospital-department-detail>tfoot>tr>td{background:#fdf1f2;color:var(--red);border-top:2px solid #ebc4c9;border-bottom:1px solid #ebc4c9;font-weight:700;padding:12px 14px}
+.hospital-department-detail>tfoot strong{font-size:15px;color:var(--red)}

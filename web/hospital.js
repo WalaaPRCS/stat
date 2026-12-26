@@ -176,8 +176,13 @@ function hospitalActivityRows(){
 }
 
 function hospitalActivityDetailBody(record){
- const groups=[...new Set(record.entries.map(e=>e.departmentName))];const body=groups.map(group=>'<h3>'+esc(group)+'</h3><table class="nested-table"><thead><tr><th>الفرع / البند</th><th>الإجمالي</th><th>تفاصيل العمر والجنس</th></tr></thead><tbody>'+record.entries.filter(e=>e.departmentName===group).map(e=>'<tr><td>'+esc(e.label)+'</td><td>'+num(e.value)+'</td><td>'+((e.breakdown&&typeof e.breakdown==='object')?(()=>{const b=e.breakdown,age=[['أقل من 18','male_under18','female_under18'],['من 18 إلى 65','male_18_65','female_18_65'],['أكثر من 65','male_over65','female_over65']];if(Object.prototype.hasOwnProperty.call(b,'male')||Object.prototype.hasOwnProperty.call(b,'female'))return '<table class="nested-table"><thead><tr><th>الفئة</th><th>ذكور</th><th>إناث</th></tr></thead><tbody><tr><td>الإجمالي</td><td>'+num(b.male)+'</td><td>'+num(b.female)+'</td></tr></tbody></table>';return '<table class="nested-table"><thead><tr><th>الفئة العمرية</th><th>ذكور</th><th>إناث</th></tr></thead><tbody>'+age.map(([label,m,f])=>'<tr><td>'+label+'</td><td>'+num(b[m])+'</td><td>'+num(b[f])+'</td></tr>').join('')+'</tbody></table>'})():'—')+'</td></tr>').join('')+'</tbody></table>').join('');
- return body;
+ const groups=[...new Set(record.entries.map(e=>e.departmentName))];
+ return groups.map(group=>{
+  const entries=record.entries.filter(e=>e.departmentName===group);
+  const total=entries.reduce((sum,e)=>sum+(Number(e.value)||0),0);
+  const rows=entries.map(e=>'<tr><td>'+esc(e.label)+'</td><td>'+num(e.value)+'</td><td>'+((e.breakdown&&typeof e.breakdown==='object')?(()=>{const b=e.breakdown,age=[['أقل من 18','male_under18','female_under18'],['من 18 إلى 65','male_18_65','female_18_65'],['أكثر من 65','male_over65','female_over65']];if(Object.prototype.hasOwnProperty.call(b,'male')||Object.prototype.hasOwnProperty.call(b,'female'))return '<table class="nested-table"><thead><tr><th>الفئة</th><th>ذكور</th><th>إناث</th></tr></thead><tbody><tr><td>الإجمالي</td><td>'+num(b.male)+'</td><td>'+num(b.female)+'</td></tr></tbody></table>';return '<table class="nested-table"><thead><tr><th>الفئة العمرية</th><th>ذكور</th><th>إناث</th></tr></thead><tbody>'+age.map(([label,m,f])=>'<tr><td>'+label+'</td><td>'+num(b[m])+'</td><td>'+num(b[f])+'</td></tr>').join('')+'</tbody></table>'})():'—')+'</td></tr>').join('');
+  return '<h3>'+esc(group)+'</h3><table class="nested-table hospital-department-detail"><thead><tr><th>الفرع / البند</th><th>الإجمالي</th><th>تفاصيل العمر والجنس</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th scope="row">إجمالي '+esc(group)+'</th><td><strong>'+num(total)+'</strong></td><td></td></tr></tfoot></table>';
+ }).join('');
 }
 function showHospitalDailyDetails(hospitalId,date){
  const {days}=hospitalDailyGroupRecords(hospitalDailyFilteredRecords().filter(record=>record.hospital_id===hospitalId&&record.date===date));
