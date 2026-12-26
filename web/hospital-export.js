@@ -83,7 +83,7 @@ async function exportHospitalStatistics(format,button){
   let rows,groups;
   if(view==='daily'){
    if(!HospitalActivity.records||HospitalActivity.recordsError){toast('انتظر تحميل الإحصائيات اليومية ثم أعد المحاولة');return}
-   rows=hospitalDailyGroupRecords(hospitalDailyFilteredRecords()).days;groups=hospitalDailyColumnGroups();
+   rows=hospitalDailyGroupRecords(hospitalDailyFilteredRecords()).days;groups=hospitalDailyColumnGroups(hospitalDailyCatalog(rows),hospitalDailyColumnState());
   }else{
    groups=hospitalVisibleColumns().map(c=>({label:c.label,columns:[{...c,kind:c.key==='hospital'?'hospital':c.key==='period'?'date':c.key==='B'?'total':'archive'}]}));
    rows=[];for(let offset=0;;offset+=100){
