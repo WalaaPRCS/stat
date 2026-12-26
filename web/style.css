@@ -901,7 +901,7 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .hospital-column-branch-row{padding-inline-start:18px;border-inline-start:2px solid #e6eaf0;margin-inline-start:8px}.hospital-column-demographic{font-size:11px!important;color:#5b6775;padding-inline-start:22px!important}
 
 /* Unified department settings layout */
-.admin-settings-head,.admin-settings-list{max-width:1240px;margin-inline:auto}
+.admin-settings-head,.admin-settings-list{max-width:1120px;margin-inline:auto}
 .settings-form.panel{box-sizing:border-box;width:100%;max-width:1120px!important;margin:18px auto 24px;padding:24px}
 .settings-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:18px 22px}
 .settings-form .form-grid>label{min-width:0;margin:0}
@@ -911,3 +911,20 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .admin-settings-list .table-wrap{overflow-x:auto}
 .admin-settings-list table{width:100%;min-width:680px}
 @media(max-width:760px){.admin-settings-head,.admin-settings-list{margin-inline:12px}.settings-form.panel{margin:12px;padding:18px;width:calc(100% - 24px)}.settings-form .form-grid{grid-template-columns:1fr}.settings-form .form-actions{padding:14px 0 0}}
+
+/* Keep the settings panels and their tables on the same grid */
+.admin-settings-head,.admin-settings-list{width:100%;max-width:1120px;margin-inline:auto}
+.admin-settings-list table{table-layout:fixed}
+.admin-settings-list th,.admin-settings-list td{vertical-align:middle;padding:14px 16px}
+.admin-settings-list .mental-settings-table th:nth-child(1),.admin-settings-list .mental-settings-table td:nth-child(1){width:48%}
+.admin-settings-list .mental-settings-table th:nth-child(2),.admin-settings-list .mental-settings-table td:nth-child(2){width:15%;text-align:center}
+.admin-settings-list .mental-settings-table th:nth-child(3),.admin-settings-list .mental-settings-table td:nth-child(3){width:15%;text-align:center}
+.admin-settings-list .mental-settings-table th:nth-child(4),.admin-settings-list .mental-settings-table td:nth-child(4){width:22%;text-align:center}
+.admin-settings-list .community-settings-table th:nth-child(1),.admin-settings-list .community-settings-table td:nth-child(1){width:24%}
+.admin-settings-list .community-settings-table th:nth-child(2),.admin-settings-list .community-settings-table td:nth-child(2){width:34%}
+.admin-settings-list .community-settings-table th:nth-child(3),.admin-settings-list .community-settings-table td:nth-child(3){width:12%;text-align:center}
+.admin-settings-list .community-settings-table th:nth-child(4),.admin-settings-list .community-settings-table td:nth-child(4){width:16%;text-align:center}
+.admin-settings-list .community-settings-table th:nth-child(5),.admin-settings-list .community-settings-table td:nth-child(5){width:14%;text-align:center}
+.admin-settings-list .mh-row-actions,.admin-settings-list .community-actions{display:flex;align-items:center;justify-content:center;gap:8px}
+.admin-settings-list .mh-row-actions .btn,.admin-settings-list .community-actions .btn{min-width:68px}
+@media(max-width:760px){.admin-settings-head,.admin-settings-list{max-width:100%;width:calc(100% - 24px);margin-inline:12px}.admin-settings-list th,.admin-settings-list td{padding:10px 12px}}
