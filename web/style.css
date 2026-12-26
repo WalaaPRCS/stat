@@ -928,3 +928,19 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .admin-settings-list .mh-row-actions,.admin-settings-list .community-actions{display:flex;align-items:center;justify-content:center;gap:8px}
 .admin-settings-list .mh-row-actions .btn,.admin-settings-list .community-actions .btn{min-width:68px}
 @media(max-width:760px){.admin-settings-head,.admin-settings-list{max-width:100%;width:calc(100% - 24px);margin-inline:12px}.admin-settings-list th,.admin-settings-list td{padding:10px 12px}}
+
+/* Community statistics page layout */
+.community-sector-dashboard{width:100%;max-width:1600px;margin-inline:auto}
+.community-sector-dashboard .community-sector-head{width:100%;max-width:none;margin:0}
+.community-sector-dashboard .community-sector-toolbar{justify-content:flex-start;max-width:52%}
+.community-sector-dashboard .community-sector-toolbar .community-sector-count{order:1;margin-inline-start:0}
+.community-sector-dashboard .community-sector-toolbar .community-entry-link{order:2}
+.community-sector-dashboard .community-sector-toolbar #community-settings-link{order:3}
+.community-dashboard-filters{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr)) minmax(220px,1.6fr) auto;align-items:end;gap:12px;margin:0}
+.community-dashboard-filters>label{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;min-width:0;color:#64717e;font-size:12px}
+.community-dashboard-filters .control{width:100%;min-width:0;min-height:42px;border-radius:9px;background:#fbfcfd}
+.community-dashboard-filters>.btn{min-height:42px;white-space:nowrap}
+.community-sector-dashboard .community-entry-link{box-shadow:0 5px 14px #c8203222}
+@media(max-width:1120px){.community-dashboard-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.community-dashboard-filters .community-search{grid-column:span 2}}
+@media(max-width:800px){.community-sector-dashboard .community-sector-toolbar{max-width:none}.community-dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.community-dashboard-filters .community-search{grid-column:span 2}.community-dashboard-filters>.btn{width:100%}}
+@media(max-width:520px){.community-dashboard-filters{grid-template-columns:1fr}.community-dashboard-filters .community-search{grid-column:auto}.community-sector-dashboard .community-sector-head{padding:17px}.community-sector-dashboard .community-sector-toolbar .btn{flex:1}}
