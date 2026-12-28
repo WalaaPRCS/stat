@@ -3,7 +3,8 @@ const PHC_SERVICE_CATALOG=[
  {category:'الطب والتمريض',items:[['الطب العام',['medical']],['التمريض',['nursing']],['تصنيفات الحالات والخدمات',['conditions']]]},
  {category:'العيادات والخدمات التخصصية',items:[['تنظيم الأسرة',['reproductive_health']],['الأمراض الجلدية',['conditions']],['النساء والولادة',['conditions','reproductive_health']],['الأنف والأذن والحنجرة',['conditions']]]},
  {category:'التطعيم والتغذية',items:[['التطعيم',['vaccine']],['تغذية الأطفال من 6 أشهر إلى 5 سنوات',['child_nutrition']],['تغذية الحوامل والمرضعات',['plw_nutrition']]]},
- {category:'الخدمات المساندة',items:[['رعاية ما قبل الولادة ANC',['reproductive_health']],['رعاية ما بعد الولادة PNC',['reproductive_health']],['المختبر',['laboratory']],['الصيدلية',['pharmacy']]]}
+ {category:'الخدمات المساندة',items:[['رعاية ما قبل الولادة ANC',['reproductive_health']],['رعاية ما بعد الولادة PNC',['reproductive_health']],['المختبر',['laboratory']],['الصيدلية',['pharmacy']]]},
+ {category:'خدمات إضافية',items:[['الخدمات التشخيصية',['diagnostics']],['الصحة النفسية',['mental_health']],['تعزيز الصحة والتوعية',['health_promotion']],['إدارة الإصابات',['injury_management']]]}
 ];
 let clinicServiceSequence=0,clinicSettingsBusy=false,clinicSettingsError='';
 nav.splice(3,0,['phc-clinics','دليل العيادات والنقاط الطبية','health']);
