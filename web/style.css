@@ -968,3 +968,16 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 .clinic-entry-total .control,.clinic-entry-total-line .control{max-width:180px}
 .clinic-entry-total-line{justify-content:flex-start;margin-top:10px;color:#a91e36;font-weight:700}
 @media(max-width:700px){.clinic-entry-detail-table th,.clinic-entry-detail-table td{padding:6px 4px}.clinic-entry-service{padding:10px}}
+
+.clinic-settings-table{min-width:1040px}
+.clinic-settings-schedule summary{color:#a91e36;cursor:pointer;font-weight:600}
+.clinic-settings-schedule-body{min-width:280px;display:grid;gap:9px;padding:10px 0}
+.clinic-settings-schedule-body>label,.clinic-settings-time-list label{display:grid;gap:5px;font-weight:500}
+.clinic-settings-schedule-body .control{min-width:0}
+.clinic-settings-day-list{display:flex;flex-wrap:wrap;gap:6px}
+.clinic-settings-day-list>span{width:100%;font-weight:600}
+.clinic-settings-day-list label{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid #e1e5e9;border-radius:7px}
+.clinic-settings-time-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.clinic-entry-grand-total{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding:16px 20px;border-radius:10px;background:#f7f1f3;border:1px solid #ead6dc}
+.clinic-entry-grand-total h3{margin:0;color:#a91e36}
+.clinic-entry-grand-total input{max-width:200px;font-weight:700}
