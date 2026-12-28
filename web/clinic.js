@@ -1,15 +1,9 @@
 const clinicDays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const PHC_SERVICE_CATALOG=[
- {category:'التطعيمات',items:[['التطعيم الروتيني للأطفال',['vaccine']],['تطعيم الإنفلونزا الموسمي',['vaccine']]]},
- {category:'التغذية العلاجية',items:[['فحص سوء التغذية والإحالة',['child_nutrition','plw_nutrition']],['علاج حالات SAM وMAM',['child_nutrition','plw_nutrition']]]},
- {category:'الصحة الإنجابية',items:[['رعاية ما قبل الولادة',['reproductive_health']],['رعاية ما بعد الولادة',['reproductive_health']],['استشارات تنظيم الأسرة',['reproductive_health']],['توفير وسائل تنظيم الأسرة',['reproductive_health']]]},
- {category:'الاستشارات العلاجية',items:[['علاج الحالات الحادة والأمراض الشائعة',['medical','conditions']],['متابعة الأمراض غير السارية والمزمنة',['medical','conditions']]]},
- {category:'الصيدلية',items:[['صرف الأدوية للمرضى',['pharmacy']]]},
- {category:'المختبر',items:[['فحوصات الدم والبول والبراز',['laboratory']],['خدمات المختبر في المركز الصحي الأعلى',['laboratory']]]},
- {category:'الخدمات التشخيصية',items:[['فحوصات الألتراساوند',['diagnostics']],['فحص سكر الدم',['diagnostics']],['فحص الهيموغلوبين',['diagnostics']],['فحص الكوليسترول',['diagnostics']],['التصوير الطبقي CT',['diagnostics']],['الأشعة السينية X-Ray',['diagnostics']],['فحوص تشخيصية أخرى',['diagnostics']]]},
- {category:'الصحة النفسية',items:[['الإرشاد النفسي الفردي',['mental_health']],['استشارات mhGAP',['mental_health']],['الإسعاف النفسي الأولي PFA',['mental_health']]]},
- {category:'تعزيز الصحة',items:[['التثقيف والتوعية الصحية',['health_promotion']]]},
- {category:'إدارة الإصابات',items:[['العناية بالجروح والخياطة والحروق',['injury_management']]]}
+ {category:'الطب والتمريض',items:[['الطب العام',['medical']],['التمريض',['nursing']],['تصنيفات الحالات والخدمات',['conditions']]]},
+ {category:'العيادات والخدمات التخصصية',items:[['تنظيم الأسرة',['reproductive_health']],['الأمراض الجلدية',['conditions']],['النساء والولادة',['conditions','reproductive_health']],['الأنف والأذن والحنجرة',['conditions']]]},
+ {category:'التطعيم والتغذية',items:[['التطعيم',['vaccine']],['تغذية الأطفال من 6 أشهر إلى 5 سنوات',['child_nutrition']],['تغذية الحوامل والمرضعات',['plw_nutrition']]]},
+ {category:'الخدمات المساندة',items:[['رعاية ما قبل الولادة ANC',['reproductive_health']],['رعاية ما بعد الولادة PNC',['reproductive_health']],['المختبر',['laboratory']],['الصيدلية',['pharmacy']]]}
 ];
 let clinicServiceSequence=0,clinicSettingsBusy=false,clinicSettingsError='';
 nav.splice(3,0,['phc-clinics','دليل العيادات والنقاط الطبية','health']);
