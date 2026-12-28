@@ -944,3 +944,27 @@ body.auth-screen #main>.form-panel .subtitle{display:block;text-align:center;mar
 @media(max-width:1120px){.community-dashboard-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.community-dashboard-filters .community-search{grid-column:span 2}}
 @media(max-width:800px){.community-sector-dashboard .community-sector-toolbar{max-width:none}.community-dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.community-dashboard-filters .community-search{grid-column:span 2}.community-dashboard-filters>.btn{width:100%}}
 @media(max-width:520px){.community-dashboard-filters{grid-template-columns:1fr}.community-dashboard-filters .community-search{grid-column:auto}.community-sector-dashboard .community-sector-head{padding:17px}.community-sector-dashboard .community-sector-toolbar .btn{flex:1}}
+
+/* PHC clinic service matrix */
+.clinic-settings-table-wrap{width:100%;overflow:auto;border:1px solid var(--border,#dfe3e8);border-radius:12px;background:#fff}
+.clinic-settings-table{width:100%;min-width:720px;border-collapse:collapse}
+.clinic-settings-table th,.clinic-settings-table td{padding:12px 16px;border-bottom:1px solid var(--border,#e6e8eb);text-align:right;vertical-align:middle}
+.clinic-settings-table thead th{background:#f3f5f7;color:#52606c;font-weight:700}
+.clinic-settings-table .clinic-settings-mainrow th,.clinic-settings-table .clinic-settings-mainrow td{background:#f8f9fb;font-weight:700}
+.clinic-settings-table .clinic-settings-mainrow th{color:#a91e36}
+.clinic-settings-table .clinic-settings-subrow th{font-weight:500;padding-right:30px}
+.clinic-settings-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.clinic-settings-check input{width:18px;height:18px;accent-color:#bd1e36}
+.clinic-settings-check input:disabled{cursor:not-allowed;opacity:.45}
+.clinic-settings-hint,.clinic-settings-note{color:#77818b;font-size:.9rem}
+.clinic-settings-note{margin:12px 0 0}
+.clinic-entry-services{display:grid;gap:12px}
+.clinic-entry-service{border:1px solid #e4e7eb;border-radius:10px;padding:14px;background:#fff}
+.clinic-entry-service h4{margin:0 0 10px;font-size:1rem}
+.clinic-entry-detail-table{width:100%;border-collapse:collapse}
+.clinic-entry-detail-table th,.clinic-entry-detail-table td{padding:8px 10px;border-bottom:1px solid #e8eaed;text-align:center}
+.clinic-entry-detail-table th:first-child{text-align:right}
+.clinic-entry-total,.clinic-entry-total-line{display:flex;align-items:center;gap:12px}
+.clinic-entry-total .control,.clinic-entry-total-line .control{max-width:180px}
+.clinic-entry-total-line{justify-content:flex-start;margin-top:10px;color:#a91e36;font-weight:700}
+@media(max-width:700px){.clinic-entry-detail-table th,.clinic-entry-detail-table td{padding:6px 4px}.clinic-entry-service{padding:10px}}
