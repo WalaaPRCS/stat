@@ -60,7 +60,7 @@ function phcStatTable(group,fields,values,totalAttrs=''){
  }
  return table(['المؤشر','العدد'],fields.map(m=>`<tr><th>${esc(m.label)}</th><td>${input(m,m.key==='clinic_total'?totalAttrs:'')}</td></tr>`));
 }
-function phcStatsMarkup(clinicId,values={}){
+function phcLegacyStatsMarkup(clinicId,values={}){
  const clinic=PHC.data.clinics.find(c=>c.id===clinicId),groups=PHC.settings.groups,metrics=PHC.settings.metrics.filter(m=>m.enabled);
  const configured=(clinic?.services||[]).some(s=>s.statisticsConfigured===true);
  const activeKeys=[...new Set((clinic?.services||[]).flatMap(s=>s.statisticsConfigured?s.statisticsGroups||[]:[]))];
@@ -68,6 +68,61 @@ function phcStatsMarkup(clinicId,values={}){
  const warning=`تظهر فقط مجموعات الإحصاء المرتبطة بخدمات ${esc(clinic?.name||'العيادة')}.`;
  if(!configured||!visible.length)return `<div class="db-banner warn">لم تُربط مجموعات إحصائية بخدمات هذه العيادة بعد؛ لا توجد حقول عامة ستظهر تلقائيًا. افتح إعدادات العيادة، ثم اختر مجموعات الإحصاء تحت كل خدمة.</div>`;
  return `<div class="db-banner">${warning}</div>${visible.map((g,i)=>{const fields=metrics.filter(m=>m.group_key===g.key);const count=g.key==='conditions'?fields.filter(m=>m.derived&&!m.key.endsWith('_total')&&m.key!=='nutrition_total').length:fields.filter(m=>!m.derived).length;const clinicChildren=['medical_total','nursing_total',...metrics.filter(m=>m.group_key==='conditions'&&m.derived&&!m.key.endsWith('_total')).map(m=>m.key),'vaccine_total','nutrition_total',...metrics.filter(m=>m.enabled&&!m.derived&&(m.key.startsWith('custom_')||['reproductive_health','pharmacy','laboratory','diagnostics','mental_health','health_promotion','injury_management'].includes(m.group_key))).map(m=>m.key)];return `<details class="activity-department phc-entry-group" ${i===0?'open':''}><summary class="activity-department-head"><span class="activity-department-name">${esc(g.label)}</span><span class="activity-department-meta">${num(count)} ${g.key==='conditions'?'حالة أو خدمة':'حقول'} <b class="activity-chevron" aria-hidden="true">⌄</b></span></summary><div class="activity-department-content">${['medical','nursing'].includes(g.key)?'<p class="phc-age-warning">ملاحظة: اسم الفئة الثالثة في المصدر هو Male/Female &lt;60، ويتداخل مع فئة 18–60؛ أبقينا الوصف كما ورد.</p>':''}${g.key==='clinic_summary'?`<div class="activity-table-help">يُحسب تلقائيًا من إجماليات مجموعات الخدمات المدخلة.</div>${phcStatTable(g,fields,values,`data-phc-total-children="${clinicChildren.join(',')}"`)}`:phcStatTable(g,fields,values)}</div></details>`}).join('')}`;
+}
+function phcDetailVariantKeys(base){const ages=['0_18','18_60','band3'],sexes=['male','female'];return [...ages.map(age=>base+'__age_'+age),...sexes.map(sex=>base+'__gender_'+sex),...ages.flatMap(age=>sexes.map(sex=>base+'__both_'+sex+'_'+age))]}
+function phcCanonicalKeys(base){
+ if(base==='medical_total'||base==='nursing_total'){const prefix=base==='medical_total'?'medical':'nursing';return ['0_18','18_60','band3'].flatMap(age=>['male','female'].map(sex=>prefix+'_'+sex+'_'+age))}
+ if(base==='vaccine_total')return ['vaccine_male','vaccine_female'];
+ if(base.startsWith('child_')&&['child_normal_muac','child_sam','child_mam'].includes(base))return [base+'_male',base+'_female'];
+ if(base.startsWith('plw_')&&['plw_normal_muac','plw_sam','plw_mam'].includes(base))return [base+'_under18',base+'_over18'];
+ if(['disabilities','skin','respiratory','gastroenteritis','hav','chronic','ent','orthopedic','ophthalmology','neurology','gynecology_obstetrics','urology','ultrasound','conditions_other'].includes(base))return ['0_18','18_60','band3'].flatMap(age=>['male','female'].map(sex=>base+'_'+sex+'_'+age));
+ return [];
+}
+function phcInitialDetailValue(base,mode,sex,age,values){
+ const synthetic=mode==='both'?base+'__both_'+sex+'_'+age:mode==='age'?base+'__age_'+age:base+'__gender_'+sex;
+ if(values?.[synthetic]!=null)return values[synthetic];
+ const keys=phcCanonicalKeys(base),ages=['0_18','18_60','band3'];
+ if(mode==='both'){
+  if(base==='medical_total'||base==='nursing_total'){const prefix=base==='medical_total'?'medical':'nursing';return values?.[prefix+'_'+sex+'_'+age]??''}
+  if(base==='vaccine_total')return values?.['vaccine_'+sex]??'';
+  if(['child_normal_muac','child_sam','child_mam'].includes(base))return values?.[base+'_'+sex]??'';
+  if(['plw_normal_muac','plw_sam','plw_mam'].includes(base))return age==='0_18'?(values?.[base+'_under18']??''):(age==='18_60'?(values?.[base+'_over18']??''):'');
+  return values?.[base+'_'+sex+'_'+age]??'';
+ }
+ if(mode==='age'){
+  if(['plw_normal_muac','plw_sam','plw_mam'].includes(base))return age==='0_18'?(values?.[base+'_under18']??''):(age==='18_60'?(values?.[base+'_over18']??''):'');
+  const prefix=base==='medical_total'?'medical':base==='nursing_total'?'nursing':base;
+  const sum=['male','female'].reduce((n,s)=>{const v=values?.[prefix+'_'+s+'_'+age];return n+(v==null?0:Number(v))},0);return keys.some(k=>k.endsWith('_'+age)&&values?.[k]!=null)?sum:'';
+ }
+ if(mode==='gender'){
+  if(base==='vaccine_total')return values?.['vaccine_'+sex]??'';
+  if(['child_normal_muac','child_sam','child_mam'].includes(base))return values?.[base+'_'+sex]??'';
+  const prefix=base==='medical_total'?'medical':base==='nursing_total'?'nursing':base;
+  const sum=ages.reduce((n,a)=>{const v=values?.[prefix+'_'+sex+'_'+a];return n+(v==null?0:Number(v))},0);return keys.some(k=>k.includes('_'+sex+'_')&&values?.[k]!=null)?sum:''
+ }
+ return values?.[base]??'';
+}
+function phcServiceMarkup(service,metric,values){
+ const base=service.metricKey,age=service.showAge===true,gender=service.showGender===true,mode=age&&gender?'both':age?'age':gender?'gender':'total';
+ const input=(key,label,value='',readonly=false,extra='')=>'<input class="control activity-matrix-value" type="number" min="0" step="1" inputmode="numeric" dir="ltr" data-phc-stat="'+esc(key)+'" value="'+(value===''?'':esc(value))+'" placeholder="—" '+(readonly?'readonly':'')+' '+extra+' aria-label="'+esc(label)+'">';
+ const variants=phcDetailVariantKeys(base),canonical=phcCanonicalKeys(base),visible=mode==='both'?['0_18','18_60','band3'].flatMap(a=>['male','female'].map(s=>base+'__both_'+s+'_'+a)):mode==='age'?['0_18','18_60','band3'].map(a=>base+'__age_'+a):mode==='gender'?['male','female'].map(s=>base+'__gender_'+s):[],totalExtra=mode==='total'?'':'data-phc-total-children="'+visible.join(',')+'" data-phc-preserved-total="'+(values?.[base]??'')+'"',total=input(base,metric.label,values?.[base]??'',mode!=='total',totalExtra);
+ let details='';
+ if(mode==='both'){const ages=[['0_18','0–18 سنة'],['18_60','18–60 سنة'],['band3','الفئة الثالثة']];details='<table class="clinic-entry-detail-table"><thead><tr><th>الفئة العمرية</th><th>ذكور</th><th>إناث</th></tr></thead><tbody>'+ages.map(([a,label])=>'<tr><th>'+label+'</th>'+['male','female'].map(sex=>{const key=base+'__both_'+sex+'_'+a;return '<td>'+input(key,metric.label+' '+label+' '+sex,phcInitialDetailValue(base,'both',sex,a,values))+'</td>'}).join('')+'</tr>').join('')+'</tbody></table>'}
+ else if(mode==='age'){const ages=[['0_18','0–18 سنة'],['18_60','18–60 سنة'],['band3','الفئة الثالثة']];details='<table class="clinic-entry-detail-table"><thead><tr><th>الفئة العمرية</th><th>العدد</th></tr></thead><tbody>'+ages.map(([a,label])=>'<tr><th>'+label+'</th><td>'+input(base+'__age_'+a,metric.label+' '+label,phcInitialDetailValue(base,'age','',a,values))+'</td></tr>').join('')+'</tbody></table>'}
+ else if(mode==='gender'){details='<table class="clinic-entry-detail-table"><thead><tr><th>الجنس</th><th>العدد</th></tr></thead><tbody>'+['male','female'].map((sex,i)=>'<tr><th>'+(i?'إناث':'ذكور')+'</th><td>'+input(base+'__gender_'+sex,metric.label+' '+(i?'إناث':'ذكور'),phcInitialDetailValue(base,'gender',sex,'',values))+'</td></tr>').join('')+'</tbody></table>'}
+ const clear=[base,...variants,...canonical].join(',');
+ return '<article class="clinic-entry-service" data-phc-clear-keys="'+esc(clear)+'"><h4>'+esc(metric.label)+'</h4>'+(mode==='total'?'<div class="clinic-entry-total">'+total+'</div>':'<div class="clinic-entry-breakdown">'+details+'<div class="clinic-entry-total-line"><span>الإجمالي</span>'+total+'</div></div>')+'</article>';
+}
+function phcStatsMarkup(clinicId,values={}){
+ const clinic=PHC.data.clinics.find(c=>c.id===clinicId),services=(clinic?.services||[]).filter(s=>s.metricKey&&s.active!==false),metrics=PHC.settings.metrics.filter(m=>m.enabled);
+ if(!(clinic?.services||[]).some(s=>s.metricKey))return phcLegacyStatsMarkup(clinicId,values);
+ const rows=services.map(s=>({service:s,metric:metrics.find(m=>m.key===s.metricKey)})).filter(x=>x.metric);
+ if(!rows.length)return '<div class="db-banner warn">لم تُفعّل أي خدمة إحصائية لهذه العيادة. راجع إعدادات العيادة لتحديد الخدمات التي تظهر في النموذج.</div>';
+ const sections=[...new Set(rows.map(x=>x.service.mainService||'الخدمات الإحصائية'))];
+ const groups=['medical_total','nursing_total',...metrics.filter(m=>m.group_key==='conditions'&&m.derived&&!m.key.endsWith('_total')).map(m=>m.key),'vaccine_total','nutrition_total',...metrics.filter(m=>m.enabled&&!m.derived&&['reproductive_health','pharmacy','laboratory','diagnostics','mental_health','health_promotion','injury_management'].includes(m.group_key)).map(m=>m.key)],totalMetric=metrics.find(m=>m.key==='clinic_total');
+ const content=sections.map((section,i)=>'<details class="activity-department phc-entry-group" '+(i===0?'open':'')+'><summary class="activity-department-head"><span class="activity-department-name">'+esc(section)+'</span><span class="activity-department-meta">'+num(rows.filter(x=>(x.service.mainService||'الخدمات الإحصائية')===section).length)+' خدمات <b class="activity-chevron" aria-hidden="true">⌄</b></span></summary><div class="activity-department-content clinic-entry-services">'+rows.filter(x=>(x.service.mainService||'الخدمات الإحصائية')===section).map(x=>phcServiceMarkup(x.service,x.metric,values)).join('')+'</div></details>').join('');
+ const total=totalMetric?'<section class="clinic-entry-grand-total"><h3>'+esc(totalMetric.label)+'</h3><input class="control activity-matrix-value" type="number" min="0" step="1" inputmode="numeric" dir="ltr" data-phc-stat="clinic_total" readonly data-phc-total-children="'+groups.join(',')+'" data-phc-preserved-total="'+(values?.clinic_total??'')+'" value="'+(values?.clinic_total??'')+'" aria-label="'+esc(totalMetric.label)+'"></section>':'';
+ return '<div class="db-banner">تظهر الخدمات والتفاصيل التي فُعّلت في إعدادات هذه العيادة.</div>'+content+total;
 }
 function phcToday(kind='daily'){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hebron',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));const date=parts.year+'-'+parts.month+'-'+parts.day;return kind==='monthly'?date.slice(0,7):date}
 function phcEntry(){
@@ -81,7 +136,7 @@ function phcEntry(){
  const stats=document.getElementById('phc-stat-groups');if(stats)bindTotals(stats);
  const clinicSelect=document.getElementById('phc-form-clinic');if(!r&&clinicSelect)clinicSelect.onchange=()=>{PHC.clinic=clinicSelect.value;stats.innerHTML=phcStatsMarkup(clinicSelect.value,{});bindTotals(stats)};
  document.getElementById('phc-form-kind').onchange=e=>{const month=e.target.value==='monthly',input=document.getElementById('phc-form-date');input.type=month?'month':'date';input.value=phcToday(e.target.value);document.getElementById('phc-date-label').textContent=month?'الشهر *':'التاريخ *'};
- document.getElementById('phc-form').onsubmit=async e=>{e.preventDefault();const button=document.getElementById('phc-save'),message=document.getElementById('phc-save-status'),type=document.getElementById('phc-form-kind').value,date=document.getElementById('phc-form-date').value;button.disabled=true;message.textContent='جاري الحفظ…';try{const body={id:r?.id,clinic:clinicSelect.value,kind:type,date:type==='monthly'?date+'-01':date,notes:document.getElementById('phc-notes').value};if(legacy)body.total=Number(document.getElementById('phc-form-total').value);else{body.details={};document.querySelectorAll('[data-phc-stat]').forEach(el=>body.details[el.dataset.phcStat]=el.value===''?null:Number(el.value))}await api('phc-records',body);PHC.data=await api('phc-report');PHC.settings=await api('phc-settings');PHC.edit=null;toast('تم حفظ إحصائية الرعاية الأولية');location.hash='phc';render()}catch(err){message.textContent=err.message;button.disabled=false}};
+ document.getElementById('phc-form').onsubmit=async e=>{e.preventDefault();const button=document.getElementById('phc-save'),message=document.getElementById('phc-save-status'),type=document.getElementById('phc-form-kind').value,date=document.getElementById('phc-form-date').value;button.disabled=true;message.textContent='جاري الحفظ…';try{const body={id:r?.id,clinic:clinicSelect.value,kind:type,date:type==='monthly'?date+'-01':date,notes:document.getElementById('phc-notes').value};if(legacy)body.total=Number(document.getElementById('phc-form-total').value);else{body.details={};document.querySelectorAll('[data-phc-clear-keys]').forEach(row=>row.dataset.phcClearKeys.split(',').forEach(key=>body.details[key]=null));document.querySelectorAll('[data-phc-stat]').forEach(el=>body.details[el.dataset.phcStat]=el.value===''?null:Number(el.value))}await api('phc-records',body);PHC.data=await api('phc-report');PHC.settings=await api('phc-settings');PHC.edit=null;toast('تم حفظ إحصائية الرعاية الأولية');location.hash='phc';render()}catch(err){message.textContent=err.message;button.disabled=false}};
 }
 
 const beforePHCRender=render;render=function(){beforePHCRender();if(DBState.loading)return;const hash=location.hash.slice(1);if(hash.startsWith('facility/phc/'))PHC.facilityDetailOpen=true;else if(hash==='phc'&&PHC.facilityDetailOpen){PHC.clinic='';PHC.region='';PHC.kind='summary';PHC.from='';PHC.to='';PHC.page=1;PHC.facilityDetailOpen=false}if(['phc','phc-entry','phc-settings'].includes(hash)){route=hash;if(hash==='phc'){if(PHC.data)clinicDirectory();else phcLoading();}else if(hash==='phc-settings')phcSettingsPage();else phcEntry();document.querySelector('#breadcrumb').textContent='الرئيسية / '+(hash==='phc'?'إحصائيات الرعاية الأولية':hash==='phc-settings'?'تعريفات الحقول الإحصائية':'إدخال إحصائيات الرعاية الأولية')}else if(route==='entry')main.insertAdjacentHTML('afterbegin','<div class="db-banner"><a href="#phc-entry" class="btn">إدخال إحصائيات الرعاية الأولية</a></div>')};
