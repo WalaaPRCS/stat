@@ -1,7 +1,7 @@
 const PHC={data:null,settings:null,busy:false,error:'',kind:'summary',region:'',clinic:'',from:'',to:'',page:1,pageSize:25,edit:null,detailId:'',facilityDetailOpen:false};
 nav.splice(2,0,['phc','إحصائيات الرعاية الأولية','health'],['phc-entry','إدخال إحصائيات الرعاية الأولية','entry']);
 function phcName(id){return PHC.data.clinics.find(c=>c.id===id)?.name||id}
-function phcRows(){const view=PHC.recordsView||'daily';return PHC.data.records.filter(r=>(view==='daily'?(r.kind==='daily'&&r.source_id==='manual'):(r.kind!=='daily'||r.source_id!=='manual'))&&(!PHC.clinic||r.clinic_id===PHC.clinic)&&(!PHC.region||PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region===PHC.region)&&(!PHC.from||r.date>=PHC.from)&&(!PHC.to||r.period_end<=PHC.to))}
+function phcRows(){const view=PHC.recordsView||'daily',clinicId=PHC.facilityViewId||PHC.clinic;return PHC.data.records.filter(r=>(view==='daily'?(r.kind==='daily'&&r.source_id==='manual'):(r.kind!=='daily'||r.source_id!=='manual'))&&(!clinicId||r.clinic_id===clinicId)&&(!PHC.region||PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region===PHC.region)&&(!PHC.from||r.date>=PHC.from)&&(!PHC.to||r.period_end<=PHC.to))}
 function phcSum(rows){return rows.reduce((s,r)=>s+(r.total||0),0)}
 async function phcLoad(){PHC.busy=true;try{let p=(await api('phc-status')).progress;while(!p?.done){p=await api('phc-import',{});const el=document.getElementById('phc-loading');if(el)el.textContent=`استيراد إحصائيات الرعاية الأولية: ${Math.round(100*p.cursor/p.total)}%`}PHC.data=await api('phc-report');PHC.settings=await api('phc-settings');PHC.error=''}catch(e){PHC.error=e.message}finally{PHC.busy=false;if(location.hash.startsWith('#phc'))render()}}
 function phcLoading(){main.innerHTML=`<div class="panel empty"><h2>الرعاية الأولية</h2><p id="phc-loading" role="status">${PHC.error?esc(PHC.error):'تحميل إحصائيات العيادات والنقاط الطبية…'}</p>${PHC.error?'<button class="btn" id="phc-retry">إعادة المحاولة</button>':''}</div>`;if(PHC.error)document.getElementById('phc-retry').onclick=()=>{PHC.error='';phcLoad();render()};else if(!PHC.busy)phcLoad()}
@@ -113,10 +113,12 @@ function phcMetricInput(metric,value){
  return `<div class="phc-stat-field"><label for="phc-stat-${key}">${esc(metric.label)}${computed?'<small>محسوب تلقائيًا</small>':''}</label><input class="control" id="phc-stat-${key}" data-phc-stat="${key}" type="number" min="0" step="1" inputmode="numeric" dir="ltr" value="${raw==null?'':esc(raw)}" placeholder="${computed?'يُحسب من فئات التغذية':'فارغ = غير متوفر · 0 = لا توجد حالات'}" ${computed?'readonly':''}></div>`;
 }
 function phcDetailMarkup(record){
- if(!record.details)return '<div class="phc-archive-note">هذا سجل أرشيف. الملف السابق يحتوي على الإجمالي فقط ولا يتضمن تفاصيل العمر والجنس أو تصنيفات الخدمات.</div>';
- const metrics=PHC.settings?.metrics||[],groups=PHC.settings?.groups||[];
- const blocks=groups.map(g=>{const rows=metrics.filter(m=>m.group_key===g.key&&Object.prototype.hasOwnProperty.call(record.details,m.key)&&record.details[m.key]!=null);return rows.length?`<section class="phc-detail-group"><h3>${esc(g.label)}</h3><dl>${rows.map(m=>`<div><dt>${esc(m.label)}</dt><dd>${num(record.details[m.key])}</dd></div>`).join('')}</dl></section>`:''}).join('');
- return `<div class="phc-detail-groups">${blocks||'<div class="phc-archive-note">لا توجد قيم تفصيلية مسجلة لهذا السجل.</div>'}</div>`;
+ if(!record.details)return '<div class="phc-archive-note">هذا السجل لا يحتوي على تفاصيل محفوظة؛ يعرض الإجمالي المسجل فقط.</div>';
+ const metrics=PHC.settings?.metrics||[],groups=PHC.settings?.groups||[],entries=Object.entries(record.details).filter(([,value])=>value!=null),metricByKey=new Map(metrics.map(m=>[m.key,m]));
+ const baseKey=key=>{if(key.includes('__'))return key.split('__')[0];const match=key.match(/^(.*)_(male|female)_(0_18|18_60|band3)$/)||key.match(/^(.*)_(male|female)$/);return match?.[1]||key};
+ const used=new Set(),blocks=groups.map(group=>{const items=entries.filter(([key])=>metricByKey.get(baseKey(key))?.group_key===group.key);for(const [key]of items)used.add(key);return items.length?'<section class="phc-detail-group"><h3>'+esc(group.label)+'</h3><dl>'+items.map(([key,value])=>'<div><dt>'+esc(phcExportLabel(key))+'</dt><dd>'+num(value)+'</dd></div>').join('')+'</dl></section>':''}).join('');
+ const other=entries.filter(([key])=>!used.has(key)),otherBlock=other.length?'<section class="phc-detail-group"><h3>تفاصيل إضافية</h3><dl>'+other.map(([key,value])=>'<div><dt>'+esc(phcExportLabel(key))+'</dt><dd>'+num(value)+'</dd></div>').join('')+'</dl></section>':'';
+ return '<div class="phc-detail-groups">'+(blocks+otherBlock||'<div class="phc-archive-note">لا توجد قيم تفصيلية مسجلة لهذا السجل.</div>')+'</div>';
 }
 function phcSettingsPage(){
  if(Account.user?.role!=='admin'){main.innerHTML='<section class="panel empty"><h2>إعدادات الرعاية الأولية</h2><p>هذه الصفحة متاحة لمدير النظام فقط.</p><a class="btn" href="#phc">العودة للإحصائيات</a></section>';return}
