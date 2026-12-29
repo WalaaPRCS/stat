@@ -254,7 +254,7 @@ export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
           sql.prepare('INSERT OR IGNORE INTO hospital_department_links(hospital_id,service_type_id,department_id,sort_order) SELECT DISTINCT hospital_id,service_type_id,?,0 FROM hospital_branch_links WHERE branch_id=?').run(b.departmentId,id);
         }
         sql.prepare('UPDATE hospital_branch_links SET display_name=?,input_mode=?,exclude_from_total=? WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(b.name.trim(),inputMode,excludeFromTotal,id,b.hospitalId,b.serviceTypeId,b.departmentId);
-        return {saved:true,id,moved};
+        return {saved:true,id,moved:!!currentLink&&currentLink.department_id!==b.departmentId};
       }
       if(b.action==='branch.delete'){if(!getBranch(b.id))throw bad('الفرع غير موجود');if(!b.hospitalId||!b.serviceTypeId)throw bad('حدد المستشفى ونوع الخدمة لإزالة الفرع من هذا المرفق');const result=sql.prepare('DELETE FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').run(b.id,b.hospitalId,b.serviceTypeId);if(!result.changes)throw bad('الفرع غير مرتبط بالمستشفى ونوع الخدمة المحددين');return {saved:true,removed:true}}
       throw bad('الإجراء غير معروف');
