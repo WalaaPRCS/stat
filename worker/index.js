@@ -114,9 +114,9 @@ async function phcSettingsHandler(request,d){
 async function phcCleanDetails(raw,old,d,clinicId){
  if(raw==null)return old?.details_json||null;
  if(typeof raw!=='object'||Array.isArray(raw))throw new Error('تفاصيل الإحصائية غير صحيحة');
- const metrics=(await d.query('SELECT key,enabled,derived FROM phc_metrics').all()).results,known=new Set(metrics.map(m=>m.key)),variantBases=[...new Set(metrics.map(m=>m.key))],variantKeys=new Set();
+ const metrics=(await d.query('SELECT key,enabled,derived FROM phc_metrics').all()).results,known=new Set([...metrics.map(m=>m.key),'clinic_total']),variantBases=[...new Set(metrics.map(m=>m.key))],variantKeys=new Set();
  for(const base of variantBases){for(const age of ['0_18','18_60','band3'])variantKeys.add(base+'__age_'+age);for(const sex of ['male','female'])variantKeys.add(base+'__gender_'+sex);for(const age of ['0_18','18_60','band3'])for(const sex of ['male','female'])variantKeys.add(base+'__both_'+sex+'_'+age)}
- for(const key of Object.keys(raw))if(!known.has(key)&&!variantKeys.has(key))throw new Error('يوجد حقل إحصائي غير معروف');
+ for(const [key,value] of Object.entries(raw))if(value!=null&&value!==''&&!known.has(key)&&!variantKeys.has(key))throw new Error('يوجد حقل إحصائي غير معروف: '+key);
  const details=old?.details_json?JSON.parse(old.details_json):{};
  for(const metric of metrics){
   if(!metric.enabled)continue;
