@@ -1,44 +1,66 @@
 const PHC={data:null,settings:null,busy:false,error:'',kind:'summary',region:'',clinic:'',from:'',to:'',page:1,pageSize:25,edit:null,detailId:'',facilityDetailOpen:false};
 nav.splice(2,0,['phc','إحصائيات الرعاية الأولية','health'],['phc-entry','إدخال إحصائيات الرعاية الأولية','entry']);
 function phcName(id){return PHC.data.clinics.find(c=>c.id===id)?.name||id}
-function phcRows(){const view=PHC.recordsView||'daily';return PHC.data.records.filter(r=>(view==='daily'?r.kind==='daily':r.kind!=='daily')&&(!PHC.clinic||r.clinic_id===PHC.clinic)&&(!PHC.region||PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region===PHC.region)&&(!PHC.from||r.date>=PHC.from)&&(!PHC.to||r.period_end<=PHC.to))}
+function phcRows(){const view=PHC.recordsView||'daily';return PHC.data.records.filter(r=>(view==='daily'?(r.kind==='daily'&&r.source_id==='manual'):(r.kind!=='daily'||r.source_id!=='manual'))&&(!PHC.clinic||r.clinic_id===PHC.clinic)&&(!PHC.region||PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region===PHC.region)&&(!PHC.from||r.date>=PHC.from)&&(!PHC.to||r.period_end<=PHC.to))}
 function phcSum(rows){return rows.reduce((s,r)=>s+(r.total||0),0)}
 async function phcLoad(){PHC.busy=true;try{let p=(await api('phc-status')).progress;while(!p?.done){p=await api('phc-import',{});const el=document.getElementById('phc-loading');if(el)el.textContent=`استيراد إحصائيات الرعاية الأولية: ${Math.round(100*p.cursor/p.total)}%`}PHC.data=await api('phc-report');PHC.settings=await api('phc-settings');PHC.error=''}catch(e){PHC.error=e.message}finally{PHC.busy=false;if(location.hash.startsWith('#phc'))render()}}
 function phcLoading(){main.innerHTML=`<div class="panel empty"><h2>الرعاية الأولية</h2><p id="phc-loading" role="status">${PHC.error?esc(PHC.error):'تحميل إحصائيات العيادات والنقاط الطبية…'}</p>${PHC.error?'<button class="btn" id="phc-retry">إعادة المحاولة</button>':''}</div>`;if(PHC.error)document.getElementById('phc-retry').onclick=()=>{PHC.error='';phcLoad();render()};else if(!PHC.busy)phcLoad()}
 function phcArchiveTitle(rows){return PHC.kind==='daily'&&PHC.clinic?'أرشيف الإحصائيات اليومية · '+esc(phcName(PHC.clinic)):'سجل الإحصائيات · '+num(rows.length)}
 function phcPageNumbers(pages){const start=Math.max(1,PHC.page-2),nums=[...new Set([1,...Array.from({length:5},(_,i)=>Math.min(pages,start+i)),pages])].sort((a,b)=>a-b);return nums.map((n,i)=>((i&&n-nums[i-1]>1)?'<span class="page-gap">…</span>':'')+'<button class="phc-page-number '+(PHC.page===n?'active':'')+'" data-page="'+n+'">'+n+'</button>').join('')}
+const PHCColumnPrefs=new Map();
+function phcColumnState(view=PHC.recordsView||'daily'){
+ const account=Account.user,key=JSON.stringify([account?.id||account?.username||'guest',view]);
+ if(!PHCColumnPrefs.has(key))PHCColumnPrefs.set(key,{hidden:new Set(),overall:true});
+ return PHCColumnPrefs.get(key);
+}
 function phcExportLabel(key){
- const metric=(PHC.settings?.metrics||[]).find(m=>m.key===key),baseLabel=metric?.label||'';
+ const metrics=PHC.settings?.metrics||[],labelFor=base=>metrics.find(m=>m.key===base)?.label||base;
  let match=key.match(/^(.*)__age_(0_18|18_60|band3)$/);
- if(match){const age={'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[2]];return (PHC.settings?.metrics||[]).find(m=>m.key===match[1])?.label+' · '+age}
+ if(match)return labelFor(match[1])+' · '+({'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[2]]);
  match=key.match(/^(.*)__gender_(male|female)$/);
- if(match)return (PHC.settings?.metrics||[]).find(m=>m.key===match[1])?.label+' · '+(match[2]==='male'?'ذكور':'إناث');
+ if(match)return labelFor(match[1])+' · '+(match[2]==='male'?'ذكور':'إناث');
  match=key.match(/^(.*)__both_(male|female)_(0_18|18_60|band3)$/);
- if(match){const age={'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[3]];return (PHC.settings?.metrics||[]).find(m=>m.key===match[1])?.label+' · '+(match[2]==='male'?'ذكور':'إناث')+' · '+age}
+ if(match)return labelFor(match[1])+' · '+(match[2]==='male'?'ذكور':'إناث')+' · '+({'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[3]]);
  match=key.match(/^(.*)_(male|female)_(0_18|18_60|band3)$/);
- if(match){const age={'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[3]];return (PHC.settings?.metrics||[]).find(m=>m.key===match[1])?.label+' · '+(match[2]==='male'?'ذكور':'إناث')+' · '+age}
+ if(match)return labelFor(match[1])+' · '+(match[2]==='male'?'ذكور':'إناث')+' · '+({'0_18':'0–18 سنة','18_60':'18–60 سنة','band3':'أكبر من 60 سنة'}[match[3]]);
  match=key.match(/^(.*)_(male|female)$/);
- if(match){const label=(PHC.settings?.metrics||[]).find(m=>m.key===match[1])?.label;return (label||match[1])+' · '+(match[2]==='male'?'ذكور':'إناث')}
- return baseLabel||key;
+ if(match)return labelFor(match[1])+' · '+(match[2]==='male'?'ذكور':'إناث');
+ return labelFor(key);
+}
+function phcColumnCatalog(rows){
+ const metrics=(PHC.settings?.metrics||[]).filter(m=>m.enabled&&m.key!=='clinic_total'),details=new Map();
+ for(const row of rows)for(const [key,value] of Object.entries(row.details||{}))if(value!=null&&(key.includes('__')||/_(male|female)_(0_18|18_60|band3)$/.test(key)||/_(male|female)$/.test(key))){if(!details.has(key))details.set(key,phcExportLabel(key))}
+ const groups=PHC.settings?.groups||[];
+ return groups.map(group=>({key:group.key,label:group.label,metrics:metrics.filter(m=>m.group_key===group.key).map(m=>({key:m.key,label:m.label,details:[...details].filter(([k])=>k.startsWith(m.key+'__')||k.startsWith(m.key+'_')).map(([key,label])=>({key,label}))}))})).filter(g=>g.metrics.length||[...details.keys()].some(k=>g.metrics.some(m=>k.startsWith(m.key))));
+}
+function phcColumnGroups(rows,view=PHC.recordsView||'daily'){
+ const prefs=phcColumnState(view),catalog=phcColumnCatalog(rows),groups=[
+  {label:'التاريخ',columns:[{key:'date',label:'التاريخ',kind:'date',value:r=>r.date}]},
+  {label:'العيادة / النقطة الطبية',columns:[{key:'clinic',label:'العيادة / النقطة الطبية',kind:'hospital',value:r=>phcName(r.clinic_id)}]},
+  {label:'المحافظة',columns:[{key:'region',label:'المحافظة',kind:'archive',value:r=>PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region||''}]}
+ ];
+ if(view==='archive')groups.push({label:'نوع الإحصائية',columns:[{key:'kind',label:'نوع الإحصائية',kind:'archive',value:r=>r.kind==='monthly'?'شهري':r.kind==='historical'?'فترة تاريخية':r.kind==='daily'?'يومي مستورد':'—'}]});
+ for(const group of catalog){
+  const columns=[];
+  for(const item of group.metrics){
+   if(!prefs.hidden.has(item.key))columns.push({key:item.key,label:item.label,kind:'archive',value:r=>r.details?.[item.key]??'—'});
+   for(const detail of item.details)if(!prefs.hidden.has(detail.key))columns.push({key:detail.key,label:detail.label,kind:'breakdown',value:r=>r.details?.[detail.key]??'—'});
+  }
+  if(columns.length)groups.push({label:group.label,columns,subgroup:columns.length>1});
+ }
+ if(prefs.overall)groups.push({label:'الإجمالي',columns:[{key:'total',label:'الإجمالي',kind:'total',value:r=>r.total??0}]});
+ return groups;
+}
+function phcColumnPicker(rows,view=PHC.recordsView||'daily'){
+ const prefs=phcColumnState(view),catalog=phcColumnCatalog(rows),shown=phcColumnGroups(rows,view).flatMap(g=>g.columns).length;
+ return '<div class="hospital-table-tools"><details class="column-picker hospital-daily-column-picker"><summary class="btn">اختيار الأعمدة (<span id="phc-column-count">'+shown+'</span>)</summary><div class="column-options hospital-daily-column-options"><div class="hospital-column-toolbar"><strong>أعمدة الإحصائية</strong><button type="button" class="btn" id="phc-columns-reset">استعادة الافتراضي</button></div><small>التاريخ والعيادة والمحافظة ثابتة لتعريف السجل.</small><label><input type="checkbox" data-phc-overall '+(prefs.overall?'checked':'')+'> الإجمالي</label>'+catalog.map(group=>'<div class="hospital-column-group"><strong>'+esc(group.label)+'</strong>'+group.metrics.map(item=>'<label class="hospital-column-main"><input type="checkbox" data-phc-column="'+esc(item.key)+'" '+(!prefs.hidden.has(item.key)?'checked':'')+'> '+esc(item.label)+'</label>'+(item.details.length?'<details class="hospital-column-subgroups"><summary>تفاصيل العمر والجنس ('+item.details.length+')</summary><div>'+item.details.map(detail=>'<label class="hospital-column-demographic"><input type="checkbox" data-phc-column="'+esc(detail.key)+'" '+(!prefs.hidden.has(detail.key)?'checked':'')+'> '+esc(detail.label)+'</label>').join('')+'</div></details>':'')).join('')+'</div>').join('')+'</div></details><small>التصدير يشمل الأعمدة المعروضة والسجلات المطابقة للفلاتر.</small></div>';
 }
 function phcExport(rows,format,button){
  if(!rows.length){toast('لا توجد إحصائيات مطابقة للتصدير');return}
- if(typeof hospitalStatisticsPrintMarkup!=='function'&&format==='pdf'){toast('ميزة تصدير PDF غير متاحة الآن');return}
- if(typeof downloadHospitalStatisticsExcel!=='function'&&format==='xlsx'){toast('ميزة تصدير Excel غير متاحة الآن');return}
+ if(typeof downloadHospitalStatisticsExcel!=='function'||typeof printHospitalStatisticsPDF!=='function'){toast('ميزة التصدير غير متاحة الآن');return}
  button.disabled=true;
  try{
-  const keys=[...new Set(rows.flatMap(r=>Object.entries(r.details||{}).filter(([,v])=>v!=null).map(([k])=>k)))].sort((a,b)=>a.localeCompare(b,'ar'));
-  const identity=[
-   {label:'العيادة / النقطة الطبية',kind:'hospital',value:r=>phcName(r.clinic_id)},
-   {label:'المحافظة',kind:'archive',value:r=>PHC.data.clinics.find(c=>c.id===r.clinic_id)?.region||''},
-   {label:'التاريخ',kind:'date',value:r=>r.date},
-   {label:'نهاية الفترة',kind:'date',value:r=>r.period_end===r.date?'—':r.period_end},
-   {label:'نوع الإحصائية',kind:'archive',value:r=>r.kind==='daily'?'يومي':r.kind==='monthly'?'شهري':'فترة تاريخية'},
-   {label:'الإجمالي',kind:'total',value:r=>r.total??0}
-  ];
-  const detailColumns=keys.map(key=>({label:phcExportLabel(key),kind:'archive',value:r=>r.details?.[key]??'—'}));
-  const groups=[{label:'العيادة والفترة',columns:identity},...(detailColumns.length?[{label:'التفاصيل الإحصائية',subgroup:true,columns:detailColumns}]:[])];
-  const model={title:(PHC.recordsView||'daily')==='daily'?'الإحصائيات اليومية للرعاية الأولية':'أرشيف إحصائيات الرعاية الأولية',caption:'جمعية الهلال الأحمر الفلسطيني – قطاع غزة · '+num(rows.length)+' سجل',filename:(PHC.recordsView||'daily')==='daily'?'phc-daily-statistics':'phc-statistics-archive',groups,rows};
+  const model={title:(PHC.recordsView||'daily')==='daily'?'الإحصائيات اليومية للرعاية الأولية':'أرشيف إحصائيات الرعاية الأولية',caption:'جمعية الهلال الأحمر الفلسطيني – قطاع غزة · '+num(rows.length)+' سجل',filename:(PHC.recordsView||'daily')==='daily'?'phc-daily-statistics':'phc-statistics-archive',groups:phcColumnGroups(rows),rows};
   if(format==='xlsx')downloadHospitalStatisticsExcel(model);else printHospitalStatisticsPDF(model);
  }catch(error){toast(error.message||'تعذر تصدير الملف')}finally{button.disabled=false}
 }
@@ -46,12 +68,10 @@ function phcPage(){
  PHC.edit=null;if(!PHC.data)return phcLoading();
  const d=PHC.data,view=PHC.recordsView||'daily',rows=phcRows(),regions=[...new Set(d.clinics.map(c=>c.region))],pages=Math.max(1,Math.ceil(rows.length/PHC.pageSize));
  PHC.page=Math.min(PHC.page,pages);
- const visible=rows.slice((PHC.page-1)*PHC.pageSize,PHC.page*PHC.pageSize);
- const daily=view==='daily';
- const tableRows=visible.map(r=>'<tr><td dir="ltr">'+esc(r.date)+(r.period_end!==r.date?' → '+esc(r.period_end):'')+'</td><td><a class="clinic-name-link" href="#phc-clinic/'+encodeURIComponent(r.clinic_id)+'">'+esc(phcName(r.clinic_id))+'</a></td><td>'+esc(d.clinics.find(c=>c.id===r.clinic_id)?.region||'')+'</td><td>'+(daily?'يومي':r.kind==='monthly'?'شهري':'فترة تاريخية')+'</td><td><strong>'+num(r.total)+'</strong></td><td><button class="btn phc-details" data-id="'+esc(r.id)+'">'+(PHC.detailId===r.id?'إخفاء التفاصيل':r.details?'عرض التفاصيل':'عرض السجل')+'</button></td><td><div class="ems-actions"><button class="ems-action phc-edit" data-id="'+esc(r.id)+'" aria-label="تعديل إحصائية '+esc(phcName(r.clinic_id))+' '+esc(r.date)+'" title="تعديل">'+emsActionIcon('edit')+'</button><button class="ems-action ems-delete phc-delete" data-id="'+esc(r.id)+'" aria-label="حذف إحصائية '+esc(phcName(r.clinic_id))+' '+esc(r.date)+'" title="حذف">'+emsActionIcon('delete')+'</button></div></td></tr>'+(PHC.detailId===r.id?'<tr class="phc-detail-row"><td colspan="7">'+phcDetailMarkup(r)+'</td></tr>':'')).join('');
- const exportActions='<div class="hospital-export-actions"><button type="button" class="btn" id="phc-export-xlsx">تصدير Excel</button><button type="button" class="btn" id="phc-export-pdf">تصدير PDF</button></div>';
- main.innerHTML='<div class="page-head"><div><h1>إحصائيات الرعاية الأولية</h1><p class="subtitle">'+(daily?'الإحصائيات اليومية للعيادات والنقاط الطبية':'أرشيف الإحصائيات الشهرية والتاريخية')+'</p></div><div class="ems-toolbar"><a class="btn" href="#phc-facilities">المنشآت</a><a class="btn primary" href="#phc-clinics">إعدادات العيادات والخدمات</a><a class="btn" href="#phc-clinic-new">إضافة عيادة</a><a class="btn primary" href="#phc-entry">إضافة إحصائية</a>'+(Account.user?.role==='admin'?'<a class="btn" href="#phc-settings">تعريفات الحقول العامة</a>':'')+'</div></div>'+
- '<section class="panel section-gap"><div class="tabs activity-tabs"><button class="tab '+(daily?'active':'')+'" data-phc-view="daily">الإحصائيات اليومية</button><button class="tab '+(!daily?'active':'')+'" data-phc-view="archive">أرشيف الإحصائيات</button></div><div class="filters"><label>المحافظة<select class="control" id="phc-region"><option value="">كل المحافظات</option>'+regions.map(x=>'<option '+(PHC.region===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label><label>العيادة<select class="control" id="phc-clinic"><option value="">كل العيادات</option>'+d.clinics.filter(c=>!PHC.region||c.region===PHC.region).map(c=>'<option value="'+esc(c.id)+'" '+(PHC.clinic===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label>من<input class="control" id="phc-from" type="date" value="'+PHC.from+'"></label><label>إلى<input class="control" id="phc-to" type="date" value="'+PHC.to+'"></label><button class="btn" id="phc-reset">مسح الفلاتر</button></div><div class="metrics">'+metric('إجمالي الحالات المسجلة',num(phcSum(rows)))+metric('عيادات لها حالات ضمن الفلاتر',num(new Set(rows.filter(r=>r.total>0).map(r=>r.clinic_id)).size))+metric('سجلات ضمن الفلاتر',num(rows.length))+metric('عيادات ونقاط في الملف',num(d.clinics.length))+'</div><div class="panel-head"><h2>'+(daily?'الإحصائيات اليومية':'أرشيف الإحصائيات')+'</h2>'+exportActions+'<label class="phc-page-size">عدد الصفوف <select class="control" id="phc-page-size">'+[10,25,50,100].map(n=>'<option '+(n===PHC.pageSize?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div><div class="table-wrap"><table><thead><tr><th>التاريخ / الفترة</th><th>العيادة / النقطة</th><th>المحافظة</th><th>النوع</th><th>الإجمالي</th><th>التفاصيل</th><th>الإجراءات</th></tr></thead><tbody>'+tableRows+(tableRows?'':'<tr><td colspan="7">لا توجد إحصائيات ضمن هذا التبويب والفلاتر المختارة.</td></tr>')+'</tbody></table></div><div class="table-foot"><span>عرض '+num(rows.length)+' سجل · صفحة '+PHC.page+' من '+pages+'</span><div class="numbers"><button id="phc-prev">السابق</button>'+phcPageNumbers(pages)+'<button id="phc-next">التالي</button></div></div></section><section class="panel section-gap"><div class="panel-head"><h2>مطابقة المصدر</h2></div><div class="panel-body"><p>'+esc(d.source)+'</p><p class="subtitle">الإجمالي الأصلي في الملف: '+num(d.cumulative)+' · الإجمالي الحالي دون تكرار: '+num(phcSum(d.records.filter(r=>r.kind!=="daily")))+' · الفرق بعد التعديلات: '+num(phcSum(d.records.filter(r=>r.kind!=="daily"))-d.cumulative)+'</p><p class="subtitle">عدد العيادات في الملف يشمل العيادات التي لا تحتوي على حالات مسجلة؛ لا يُعبّر عن حالة التشغيل الحالية.</p></div></section>';
+ const visible=rows.slice((PHC.page-1)*PHC.pageSize,PHC.page*PHC.pageSize),daily=view==='daily',groups=phcColumnGroups(rows,view),flat=groups.flatMap(g=>g.columns);
+ const tableRows=visible.map(r=>'<tr>'+flat.map(col=>{const value=col.value(r);return '<td>'+(col.kind==='date'?'<span dir="ltr">'+esc(value)+'</span>':col.kind==='hospital'?'<a class="clinic-name-link" href="#phc-clinic/'+encodeURIComponent(r.clinic_id)+'">'+esc(value)+'</a>':col.kind==='total'?'<strong>'+num(value)+'</strong>':typeof value==='number'?num(value):esc(value??'—'))+'</td>'}).join('')+'<td><div class="ems-actions"><button class="btn phc-details" data-id="'+esc(r.id)+'">'+(PHC.detailId===r.id?'إخفاء التفاصيل':r.details?'عرض التفاصيل':'عرض السجل')+'</button><button class="ems-action phc-edit" data-id="'+esc(r.id)+'" aria-label="تعديل إحصائية '+esc(phcName(r.clinic_id))+' '+esc(r.date)+'" title="تعديل">'+emsActionIcon('edit')+'</button><button class="ems-action ems-delete phc-delete" data-id="'+esc(r.id)+'" aria-label="حذف إحصائية '+esc(phcName(r.clinic_id))+' '+esc(r.date)+'" title="حذف">'+emsActionIcon('delete')+'</button></div></td></tr>'+(PHC.detailId===r.id?'<tr class="phc-detail-row"><td colspan="'+(flat.length+1)+'">'+phcDetailMarkup(r)+'</td></tr>':'')).join('');
+ main.innerHTML='<div class="page-head"><div><h1>إحصائيات الرعاية الأولية</h1><p class="subtitle">'+(daily?'الإحصائيات اليومية المدخلة بالتفاصيل':'أرشيف الإحصائيات المستوردة والسجلات الشهرية والتاريخية')+'</p></div><div class="ems-toolbar"><a class="btn" href="#phc-facilities">المنشآت</a><a class="btn primary" href="#phc-clinics">إعدادات العيادات والخدمات</a><a class="btn" href="#phc-clinic-new">إضافة عيادة</a><a class="btn primary" href="#phc-entry">إضافة إحصائية</a>'+(Account.user?.role==='admin'?'<a class="btn" href="#phc-settings">تعريفات الحقول العامة</a>':'')+'</div></div>'+
+ '<section class="panel section-gap"><div class="tabs activity-tabs"><button class="tab '+(daily?'active':'')+'" data-phc-view="daily">الإحصائيات اليومية</button><button class="tab '+(!daily?'active':'')+'" data-phc-view="archive">أرشيف الإحصائيات</button></div><div class="filters"><label>المحافظة<select class="control" id="phc-region"><option value="">كل المحافظات</option>'+regions.map(x=>'<option '+(PHC.region===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label><label>العيادة<select class="control" id="phc-clinic"><option value="">كل العيادات</option>'+d.clinics.filter(c=>!PHC.region||c.region===PHC.region).map(c=>'<option value="'+esc(c.id)+'" '+(PHC.clinic===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label>من<input class="control" id="phc-from" type="date" value="'+PHC.from+'"></label><label>إلى<input class="control" id="phc-to" type="date" value="'+PHC.to+'"></label><button class="btn" id="phc-reset">مسح الفلاتر</button></div><div class="metrics">'+metric('إجمالي الحالات المسجلة',num(phcSum(rows)))+metric('عيادات لها حالات ضمن الفلاتر',num(new Set(rows.filter(r=>r.total>0).map(r=>r.clinic_id)).size))+metric('سجلات ضمن الفلاتر',num(rows.length))+metric('عيادات ونقاط في الملف',num(d.clinics.length))+'</div><div class="panel-head"><h2>'+(daily?'الإحصائيات اليومية':'أرشيف الإحصائيات')+'</h2><div class="hospital-export-actions"><button type="button" class="btn" id="phc-export-xlsx">تصدير Excel</button><button type="button" class="btn" id="phc-export-pdf">تصدير PDF</button></div><label class="phc-page-size">عدد الصفوف <select class="control" id="phc-page-size">'+[10,25,50,100].map(n=>'<option '+(n===PHC.pageSize?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div>'+phcColumnPicker(rows,view)+'<div class="table-wrap"><table class="hospital-daily-grid-table" data-keep-zero-stat-rows>'+hospitalGroupedTableHead(groups,'التفاصيل والإجراءات')+'<tbody>'+tableRows+(tableRows?'':'<tr><td colspan="'+(flat.length+1)+'">لا توجد إحصائيات ضمن هذا التبويب والفلاتر المختارة.</td></tr>')+'</tbody></table></div><div class="table-foot"><span>عرض '+num(rows.length)+' سجل · صفحة '+PHC.page+' من '+pages+'</span><div class="numbers"><button id="phc-prev">السابق</button>'+phcPageNumbers(pages)+'<button id="phc-next">التالي</button></div></div></section>';
  document.querySelectorAll('[data-phc-view]').forEach(b=>b.onclick=()=>{PHC.recordsView=b.dataset.phcView;PHC.page=1;PHC.detailId='';render()});
  for(const k of ['region','clinic','from','to'])document.getElementById('phc-'+k).onchange=e=>{PHC[k]=e.target.value;if(k==='region')PHC.clinic='';PHC.page=1;render()};
  document.getElementById('phc-reset').onclick=()=>{PHC.region=PHC.clinic=PHC.from=PHC.to='';PHC.page=1;render()};
@@ -61,6 +81,9 @@ function phcPage(){
  document.getElementById('phc-next').onclick=()=>{PHC.page=Math.min(pages,PHC.page+1);render()};
  document.getElementById('phc-export-xlsx').onclick=e=>phcExport(rows,'xlsx',e.currentTarget);
  document.getElementById('phc-export-pdf').onclick=e=>phcExport(rows,'pdf',e.currentTarget);
+ document.getElementById('phc-columns-reset').onclick=()=>{PHCColumnPrefs.delete(JSON.stringify([Account.user?.id||Account.user?.username||'guest',view]));render()};
+ document.querySelectorAll('[data-phc-overall]').forEach(el=>el.onchange=()=>{phcColumnState(view).overall=el.checked;render()});
+ document.querySelectorAll('[data-phc-column]').forEach(el=>el.onchange=()=>{const prefs=phcColumnState(view);if(el.checked)prefs.hidden.delete(el.dataset.phcColumn);else prefs.hidden.add(el.dataset.phcColumn);render()});
  document.querySelectorAll('.phc-details').forEach(el=>el.onclick=()=>{PHC.detailId=PHC.detailId===el.dataset.id?'':el.dataset.id;render()});
  document.querySelectorAll('.phc-edit').forEach(el=>el.onclick=()=>{PHC.edit=d.records.find(r=>r.id===el.dataset.id);location.hash='phc-entry'});
  document.querySelectorAll('.phc-delete').forEach(el=>el.onclick=async()=>{const r=d.records.find(r=>r.id===el.dataset.id);if(!confirm(`حذف إحصائية ${phcName(r.clinic_id)} للفترة ${r.date}؟${r.kind==='monthly'?' سيتم أيضًا حذف التفاصيل اليومية لهذه العيادة خلال الشهر.':''}`))return;el.disabled=true;try{await api('phc-records',{action:'delete',id:r.id});PHC.data=await api('phc-report');toast('تم حذف الإحصائية وتحديث المؤشرات');render()}catch(e){toast(e.message);el.disabled=false}});
