@@ -196,25 +196,65 @@ export function hospitalSettingsService(sql,out,canManageSettings=()=>false){
         const currentLink=id?sql.prepare('SELECT department_id FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').get(id,b.hospitalId,b.serviceTypeId):null;
         if(id&&!getBranch(id))throw bad('الفرع غير موجود');
         if(id&&!currentLink)throw bad('الفرع غير مرتبط بالمستشفى ونوع الخدمة المحددين');
+        const moving=!!currentLink&&currentLink.department_id!==b.departmentId;
         const localDupe=sql.prepare("SELECT bl.branch_id FROM hospital_branch_links bl JOIN hospital_branch_catalog c ON c.id=bl.branch_id WHERE bl.department_id=? AND bl.hospital_id=? AND bl.service_type_id=? AND lower(trim(COALESCE(bl.display_name,c.name)))=lower(trim(?)) AND bl.branch_id<>COALESCE(?, '')").get(b.departmentId,b.hospitalId,b.serviceTypeId,b.name,id||null);
-        if(localDupe)throw conflict('الفرع موجود تحت هذا القسم في هذا المستشفى');
+        if(localDupe&&!moving)throw conflict('الفرع موجود تحت هذا القسم في هذا المستشفى');
         const excludeFromTotal=b.excludeFromTotal===true?1:0;
         if(!id){
           const shared=sql.prepare('SELECT id FROM hospital_branch_catalog WHERE department_id=? AND norm=?').get(b.departmentId,norm(b.name));
           id=shared?.id||'branch-'+randomUUID();
           if(!shared)sql.prepare('INSERT INTO hospital_branch_catalog(id,department_id,name,norm,input_mode) VALUES(?,?,?,?,?)').run(id,b.departmentId,b.name.trim(),norm(b.name),inputMode);
           sql.prepare('INSERT INTO hospital_branch_links(hospital_id,service_type_id,department_id,branch_id,display_name,input_mode,exclude_from_total) VALUES(?,?,?,?,?,?,?)').run(b.hospitalId,b.serviceTypeId,b.departmentId,id,b.name.trim(),inputMode,excludeFromTotal);
-        }else if(currentLink.department_id!==b.departmentId){
-          const catalogConflict=sql.prepare('SELECT 1 FROM hospital_branch_catalog WHERE department_id=? AND norm=? AND id<>?').get(b.departmentId,norm(b.name),id);
-          if(catalogConflict)throw conflict('يوجد فرع بالاسم نفسه تحت القسم الجديد');
-          const targetConflict=sql.prepare('SELECT 1 FROM hospital_branch_links WHERE branch_id=? AND department_id=? AND (hospital_id<>? OR service_type_id<>?) LIMIT 1').get(id,b.departmentId,b.hospitalId,b.serviceTypeId);
-          if(targetConflict)throw conflict('الفرع مرتبط مسبقًا بالقسم الجديد في مرفق آخر');
-          sql.prepare('UPDATE hospital_branch_links SET department_id=? WHERE branch_id=?').run(b.departmentId,id);
-          sql.prepare('UPDATE hospital_branch_catalog SET department_id=?,name=?,norm=?,input_mode=? WHERE id=?').run(b.departmentId,b.name.trim(),norm(b.name),inputMode,id);
+        }else if(moving){
+          const catalogConflict=sql.prepare('SELECT id FROM hospital_branch_catalog WHERE department_id=? AND norm=? AND id<>?').get(b.departmentId,norm(b.name),id);
+          const canonicalId=localDupe?.branch_id||catalogConflict?.id||id;
+          if(canonicalId!==id){
+            const existingLinks=sql.prepare('SELECT hospital_id,service_type_id,department_id,display_name,input_mode,exclude_from_total FROM hospital_branch_links WHERE branch_id=?').all(id);
+            for(const link of existingLinks){
+              const targetLink=sql.prepare('SELECT 1 FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').get(canonicalId,link.hospital_id,link.service_type_id,b.departmentId);
+              if(targetLink)sql.prepare('DELETE FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(id,link.hospital_id,link.service_type_id,link.department_id);
+              else sql.prepare('UPDATE hospital_branch_links SET branch_id=?,department_id=? WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(canonicalId,b.departmentId,id,link.hospital_id,link.service_type_id,link.department_id);
+            }
+            const rows=sql.prepare("SELECT id,entries_json FROM hospital_activity_records WHERE entries_json LIKE ?").all('%'+id+'%');
+            for(const row of rows){
+              let entries;try{entries=JSON.parse(row.entries_json)}catch{continue}
+              if(!Array.isArray(entries))continue;
+              let changed=false;
+              const movedEntries=[];
+              for(const entry of entries){
+                if(entry.key!=='b:'+id){movedEntries.push(entry);continue}
+                changed=true;
+                const replacement={...entry,key:'b:'+canonicalId,branchId:canonicalId,departmentId:b.departmentId,departmentName:getDepartment(b.departmentId).name,label:b.name.trim(),inputMode};
+                const existingIndex=movedEntries.findIndex(item=>item.key==='b:'+canonicalId);
+                if(existingIndex<0)movedEntries.push(replacement);
+                else{
+                  const target=movedEntries[existingIndex];
+                  target.value=(Number(target.value)||0)+(Number(replacement.value)||0);
+                  if(target.breakdown&&replacement.breakdown){
+                    const merged={...target.breakdown};
+                    for(const [key,value] of Object.entries(replacement.breakdown))merged[key]=(Number(merged[key])||0)+(Number(value)||0);
+                    target.breakdown=merged;
+                  }else target.breakdown=target.breakdown||replacement.breakdown||null;
+                  target.departmentId=b.departmentId;target.departmentName=getDepartment(b.departmentId).name;target.label=b.name.trim();target.inputMode=inputMode;
+                }
+              }
+              if(changed)sql.prepare('UPDATE hospital_activity_records SET entries_json=?,updated_at=? WHERE id=?').run(JSON.stringify(movedEntries),new Date().toISOString(),row.id);
+            }
+            sql.prepare('DELETE FROM hospital_branch_catalog WHERE id=?').run(id);
+            id=canonicalId;
+          }else{
+            const existingLinks=sql.prepare('SELECT hospital_id,service_type_id,department_id FROM hospital_branch_links WHERE branch_id=?').all(id);
+            for(const link of existingLinks){
+              const targetLink=sql.prepare('SELECT 1 FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').get(id,link.hospital_id,link.service_type_id,b.departmentId);
+              if(targetLink)sql.prepare('DELETE FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(id,link.hospital_id,link.service_type_id,link.department_id);
+              else sql.prepare('UPDATE hospital_branch_links SET department_id=? WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(b.departmentId,id,link.hospital_id,link.service_type_id,link.department_id);
+            }
+            sql.prepare('UPDATE hospital_branch_catalog SET department_id=?,name=?,norm=?,input_mode=? WHERE id=?').run(b.departmentId,b.name.trim(),norm(b.name),inputMode,id);
+          }
           sql.prepare('INSERT OR IGNORE INTO hospital_department_links(hospital_id,service_type_id,department_id,sort_order) SELECT DISTINCT hospital_id,service_type_id,?,0 FROM hospital_branch_links WHERE branch_id=?').run(b.departmentId,id);
         }
         sql.prepare('UPDATE hospital_branch_links SET display_name=?,input_mode=?,exclude_from_total=? WHERE branch_id=? AND hospital_id=? AND service_type_id=? AND department_id=?').run(b.name.trim(),inputMode,excludeFromTotal,id,b.hospitalId,b.serviceTypeId,b.departmentId);
-        return {saved:true,id,moved:!!currentLink&&currentLink.department_id!==b.departmentId};
+        return {saved:true,id,moved};
       }
       if(b.action==='branch.delete'){if(!getBranch(b.id))throw bad('الفرع غير موجود');if(!b.hospitalId||!b.serviceTypeId)throw bad('حدد المستشفى ونوع الخدمة لإزالة الفرع من هذا المرفق');const result=sql.prepare('DELETE FROM hospital_branch_links WHERE branch_id=? AND hospital_id=? AND service_type_id=?').run(b.id,b.hospitalId,b.serviceTypeId);if(!result.changes)throw bad('الفرع غير مرتبط بالمستشفى ونوع الخدمة المحددين');return {saved:true,removed:true}}
       throw bad('الإجراء غير معروف');
