@@ -28,10 +28,30 @@ function phcExportLabel(key){
  return labelFor(key);
 }
 function phcColumnCatalog(rows){
- const metrics=(PHC.settings?.metrics||[]).filter(m=>m.enabled&&m.key!=='clinic_total'),details=new Map();
- for(const row of rows)for(const [key,value] of Object.entries(row.details||{}))if(value!=null&&(key.includes('__')||/_(male|female)_(0_18|18_60|band3)$/.test(key)||/_(male|female)$/.test(key))){if(!details.has(key))details.set(key,phcExportLabel(key))}
- const groups=PHC.settings?.groups||[];
- return groups.map(group=>({key:group.key,label:group.label,metrics:metrics.filter(m=>m.group_key===group.key).map(m=>({key:m.key,label:m.label,details:[...details].filter(([k])=>k.startsWith(m.key+'__')||k.startsWith(m.key+'_')).map(([key,label])=>({key,label}))}))})).filter(g=>g.metrics.length||[...details.keys()].some(k=>g.metrics.some(m=>k.startsWith(m.key))));
+ const allMetrics=(PHC.settings?.metrics||[]).filter(m=>m.key!=='clinic_total'),idSet=new Set(rows.map(r=>r.clinic_id));
+ if(PHC.clinic)idSet.add(PHC.clinic);if(!idSet.size)for(const c of PHC.data.clinics)idSet.add(c.id);
+ const services=PHC.data.clinics.filter(c=>idSet.has(c.id)).flatMap(c=>c.services||[]).filter(s=>s.metricKey&&s.active!==false),configured=new Map();
+ for(const service of services)if(!configured.has(service.metricKey))configured.set(service.metricKey,service);
+ const observed=new Set(rows.flatMap(r=>Object.entries(r.details||{}).filter(([,v])=>v!=null).map(([k])=>k)));
+ const baseKeys=new Set([...configured.keys(),...allMetrics.filter(m=>observed.has(m.key)).map(m=>m.key)]);
+ for(const key of observed){const base=key.split('__')[0];if(allMetrics.some(m=>m.key===base))baseKeys.add(base);else{const match=key.match(/^(.*)_(male|female)_(0_18|18_60|band3)$/)||key.match(/^(.*)_(male|female)$/);if(match&&allMetrics.some(m=>m.key===match[1]))baseKeys.add(match[1])}}
+ let metrics=allMetrics.filter(m=>baseKeys.has(m.key));
+ if(!metrics.length)metrics=allMetrics;
+ const detailMap=new Map();
+ for(const metric of metrics){
+  const service=configured.get(metric.key);
+  if(service){
+   const ages=[['0_18','0–18 سنة'],['18_60','18–60 سنة'],['band3','أكبر من 60 سنة']],sexes=[['male','ذكور'],['female','إناث']];
+   if(service.showAge===true&&service.showGender===true)for(const [age,ageLabel]of ages)for(const [sex,sexLabel]of sexes)detailMap.set(metric.key+'__both_'+sex+'_'+age,metric.label+' · '+sexLabel+' · '+ageLabel);
+   else if(service.showAge===true)for(const [age,label]of ages)detailMap.set(metric.key+'__age_'+age,metric.label+' · '+label);
+   else if(service.showGender===true)for(const [sex,label]of sexes)detailMap.set(metric.key+'__gender_'+sex,metric.label+' · '+label);
+  }
+ }
+ for(const row of rows)for(const [key,value]of Object.entries(row.details||{}))if(value!=null){let base='';if(key.includes('__'))base=key.split('__')[0];else{const match=key.match(/^(.*)_(male|female)_(0_18|18_60|band3)$/)||key.match(/^(.*)_(male|female)$/);base=match?.[1]||''}if(base&&allMetrics.some(m=>m.key===base))detailMap.set(key,phcExportLabel(key))}
+ const groups=PHC.settings?.groups||[],result=groups.map(group=>({key:group.key,label:group.label,metrics:metrics.filter(m=>m.group_key===group.key).map(m=>({key:m.key,label:m.label,details:[...detailMap].filter(([k])=>k.startsWith(m.key+'__')||k.startsWith(m.key+'_')).map(([key,label])=>({key,label}))}))})).filter(g=>g.metrics.length);
+ const grouped=new Set(result.flatMap(g=>g.metrics.map(m=>m.key))),remaining=metrics.filter(m=>!grouped.has(m.key));
+ if(remaining.length)result.push({key:'other',label:'خدمات أخرى',metrics:remaining.map(m=>({key:m.key,label:m.label,details:[...detailMap].filter(([k])=>k.startsWith(m.key+'__')||k.startsWith(m.key+'_')).map(([key,label])=>({key,label}))}))});
+ return result;
 }
 function phcColumnGroups(rows,view=PHC.recordsView||'daily'){
  const prefs=phcColumnState(view),catalog=phcColumnCatalog(rows),groups=[
