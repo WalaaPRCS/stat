@@ -58,7 +58,7 @@ const PHC_DEFAULT_METRICS=[
  ['nursing','nursing_male_18_60','ذكور 18–60',0],['nursing','nursing_female_18_60','إناث 18–60',0],
  ['nursing','nursing_male_band3','ذكور، أكبر من 60 سنة - ذكور',0],['nursing','nursing_female_band3','إناث، أكبر من 60 سنة - إناث',0],
  ['nursing','nursing_total','إجمالي التمريض',1],
- ['vaccine','vaccine_total','إجمالي المطاعيم',1],
+ ['vaccine','vaccine_total','إجمالي عدد المطعّمين',1],
  ['child_nutrition','child_normal_muac','MUAC طبيعي للأطفال',1],['child_nutrition','child_sam','حالات SAM للأطفال',1],
  ['child_nutrition','child_mam','حالات MAM للأطفال',1],
  ['plw_nutrition','plw_normal_muac','MUAC طبيعي للحوامل والمرضعات',1],['plw_nutrition','plw_sam','حالات SAM للحوامل والمرضعات',1],
@@ -72,10 +72,10 @@ for(const [group,key,label] of [...PHC_DEFAULT_METRICS]){
  if(group==='conditions'&&['disabilities','skin','respiratory','gastroenteritis','hav','chronic','ent','orthopedic','ophthalmology','neurology','gynecology_obstetrics','urology','ultrasound','conditions_other'].includes(key)){
   const children=[];for(const [band]of PHC_AGE_BANDS)for(const sex of ['male','female']){const child=key+'_'+sex+'_'+band;children.push(child);PHC_DEFAULT_METRICS.push(['conditions',child,label+' · '+(sex==='male'?'ذكور':'إناث')+' · '+PHC_AGE_BANDS.find(x=>x[0]===band)[1],0])}PHC_DERIVED_FIELDS[key]=children;
  }
- if(group==='child_nutrition'&&['child_normal_muac','child_sam','child_mam'].includes(key)){const children=['male','female'].map(sex=>key+'_'+sex);PHC_DERIVED_FIELDS[key]=children;for(const sex of ['male','female'])PHC_DEFAULT_METRICS.push([group,key+'_'+sex,label+' · '+(sex==='male'?'ذكور':'إناث'),0])}
+ if(group==='child_nutrition'&&['child_normal_muac','child_sam','child_mam'].includes(key)){const bands=[['0_6m','0–6 أشهر'],['6m_5y','6 أشهر–5 سنوات']],children=bands.map(([band])=>key+'_'+band);PHC_DERIVED_FIELDS[key]=children;for(const [band,ageLabel]of bands)PHC_DEFAULT_METRICS.push([group,key+'_'+band,label+' · '+ageLabel,0])}
  if(group==='plw_nutrition'&&['plw_normal_muac','plw_sam','plw_mam'].includes(key)){const children=[key+'_under18',key+'_over18'];PHC_DERIVED_FIELDS[key]=children;PHC_DEFAULT_METRICS.push([group,children[0],label+' · أقل من 18 سنة',0],[group,children[1],label+' · 18 سنة فأكثر',0])}
 }
-PHC_DERIVED_FIELDS.vaccine_total=['vaccine_male','vaccine_female'];PHC_DEFAULT_METRICS.push(['vaccine','vaccine_male','مطاعيم · ذكور',0],['vaccine','vaccine_female','مطاعيم · إناث',0]);
+PHC_DERIVED_FIELDS.vaccine_total=['vaccine_male','vaccine_female'];PHC_DEFAULT_METRICS.push(['vaccine','vaccine_male','مطعمون · ذكور',0],['vaccine','vaccine_female','مطعمون · إناث',0]);
 const PHC_SERVICE_METRICS=[
  ['reproductive_health','antenatal_care','زيارات رعاية ما قبل الولادة'],['reproductive_health','postnatal_care','زيارات رعاية ما بعد الولادة'],['reproductive_health','family_planning_counseling','استشارات تنظيم الأسرة'],['reproductive_health','family_planning_commodities','توفير وسائل تنظيم الأسرة'],
  ['pharmacy','patients_receiving_medicines','مرضى صُرفت لهم أدوية'],
