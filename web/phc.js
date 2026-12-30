@@ -62,8 +62,7 @@ function phcColumnGroups(rows,view=PHC.recordsView||'daily'){
  ];
  if(view==='archive')groups.push({label:'نوع الإحصائية',columns:[{key:'kind',label:'نوع الإحصائية',kind:'archive',value:r=>r.kind==='monthly'?'شهري':r.kind==='historical'?'فترة تاريخية':r.kind==='daily'?'يومي مستورد':'—'}]});
  for(const category of catalog){
-  const columns=[],included=category.services.filter(service=>!service.excludeFromTotal),sectionKey='total:'+category.label;
-  if(!prefs.hidden.has(sectionKey))columns.push({key:sectionKey,label:'إجمالي القسم',kind:'department',value:r=>included.some(service=>Object.prototype.hasOwnProperty.call(r.details||{},service.metricKey)||Object.keys(r.details||{}).some(k=>k.startsWith(service.metricKey+'__')))?included.reduce((sum,service)=>sum+phcServiceTotal(r,service),0):'—'});if(category.nutrition&&!prefs.hidden.has('summary:nutrition'))columns.push({key:'summary:nutrition',label:'إجمالي التغذية',kind:'department',value:r=>typeof r.details?.nutrition_total==='number'?r.details.nutrition_total:category.services.filter(service=>service.metricKey!=='vaccine_total').some(service=>Object.prototype.hasOwnProperty.call(r.details||{},service.metricKey))?category.services.filter(service=>service.metricKey!=='vaccine_total').reduce((sum,service)=>sum+phcServiceTotal(r,service),0):'—'});
+  const columns=[];
   for(const service of category.services){
    if(!prefs.hidden.has(service.key))columns.push({key:service.key,label:service.label,kind:'archive',value:r=>{const raw=phcServiceTotal(r,service);return (r.details&&Object.prototype.hasOwnProperty.call(r.details,service.metricKey))||Object.keys(r.details||{}).some(k=>k.startsWith(service.metricKey+'__'))?raw:'—'}});
    if(prefs.detailVisible.has(service.metricKey))for(const detail of service.details)columns.push({key:'detail:'+detail.key,label:service.label+' · '+detail.label,kind:'breakdown',value:r=>r.details?.[detail.key]??'—'});
